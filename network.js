@@ -27,6 +27,7 @@
     let timeConfig = { whiteSec: 60, blackSec: 60 };
     let myProfile = null;
     let opponentProfile = null;
+    let hostStarted = false;
     const handlers = {
       ready: null,
       connected: null,
@@ -63,8 +64,6 @@
       }
       emit("opponent", profile);
     }
-
-    let hostStarted = false;
 
     function emitHostConnected() {
       if (hostStarted || role !== "host") return;
