@@ -26,6 +26,8 @@
   const levelGrid = document.getElementById("level-grid");
   const levelName = document.getElementById("level-name");
   const levelSelect = document.getElementById("level-select");
+  const infoLink = document.getElementById("info-link");
+  const infoPopover = document.getElementById("info-popover");
 
   let game = null;
   let selected = null;
@@ -392,4 +394,16 @@
   btnPlay.addEventListener("click", startGame);
   btnBack.addEventListener("click", showHome);
   btnTeacher.addEventListener("click", toggleTeacher);
+
+  function toggleInfo(event) {
+    event.stopPropagation();
+    infoPopover.hidden = !infoPopover.hidden;
+  }
+
+  infoLink.addEventListener("click", toggleInfo);
+  document.addEventListener("click", (event) => {
+    if (infoPopover.hidden) return;
+    if (event.target === infoLink || infoPopover.contains(event.target)) return;
+    infoPopover.hidden = true;
+  });
 })();
