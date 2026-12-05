@@ -2,31 +2,47 @@
   "use strict";
 
   const PREFIX = "arschess-";
+  const CREATE_TRIES = 4;
+  const JOIN_TRIES = 3;
+  const OPEN_TIMEOUT_MS = 12000;
 
-  const PEER_OPTS = {
-    debug: 0,
-    config: {
-      iceServers: [
-        { urls: "stun:stun.l.google.com:19302" },
-        { urls: "stun:stun1.l.google.com:19302" },
-        {
-          urls: "turn:openrelay.metered.ca:80",
-          username: "openrelayproject",
-          credential: "openrelayproject",
-        },
-        {
-          urls: "turn:openrelay.metered.ca:443",
-          username: "openrelayproject",
-          credential: "openrelayproject",
-        },
-        {
-          urls: "turn:openrelay.metered.ca:443?transport=tcp",
-          username: "openrelayproject",
-          credential: "openrelayproject",
-        },
-      ],
+  const ICE_SERVERS = [
+    { urls: "stun:stun.l.google.com:19302" },
+    { urls: "stun:stun1.l.google.com:19302" },
+    {
+      urls: "turn:openrelay.metered.ca:80",
+      username: "openrelayproject",
+      credential: "openrelayproject",
     },
-  };
+    {
+      urls: "turn:openrelay.metered.ca:443",
+      username: "openrelayproject",
+      credential: "openrelayproject",
+    },
+    {
+      urls: "turn:openrelay.metered.ca:443?transport=tcp",
+      username: "openrelayproject",
+      credential: "openrelayproject",
+    },
+  ];
+
+  const PEER_SERVERS = [
+    { host: "0.peerjs.com", port: 443, path: "/", secure: true },
+    { host: "0.peerjs.com", port: 443, path: "/", secure: true, key: "peerjs" },
+  ];
+
+  function peerOptions(serverIndex) {
+    const server = PEER_SERVERS[serverIndex % PEER_SERVERS.length];
+    return {
+      debug: 0,
+      host: server.host,
+      port: server.port,
+      path: server.path,
+      secure: server.secure,
+      key: server.key || "peerjs",
+      config: { iceServers: ICE_SERVERS },
+    };
+  }
 
   function randomCode() {
     const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -47,22 +63,53 @@
     );
   }
 
+  function normalizeJoinTarget(code) {
+    const raw = String(code || "").trim();
+    if (!raw) return "";
+    if (/^arschess-/i.test(raw)) return raw;
+    const compact = raw.replace(/\s+/g, "");
+    // Короткий код комнаты (4–8 символов) → arschess-XXXX
+    if (/^[A-Za-z0-9]{4,8}$/.test(compact)) return roomIdFromCode(compact);
+    // Запасной режим: полный id от PeerJS
+    return compact;
+  }
+
+  function isRetryablePeerError(err) {
+    const type = err && err.type;
+    return (
+      type === "network" ||
+      type === "server-error" ||
+      type === "socket-error" ||
+      type === "socket-closed" ||
+      type === "disconnected" ||
+      type === "unavailable-id"
+    );
+  }
+
   function peerErrorMessage(err, fallback) {
     const type = err && err.type;
-    if (type === "unavailable-id") return "Код занят, попробуйте ещё раз";
+    if (type === "unavailable-id") return "Код занят, пробуем другой…";
     if (type === "peer-unavailable") {
-      return "Комната не найдена. Проверьте код — создатель должен ждать на экране.";
+      return "Комната не найдена. Проверьте код — создатель должен ждать на экране «По сети».";
+    }
+    if (type === "browser-incompatible") {
+      return "Браузер не поддерживает игру по сети. Попробуйте Chrome или Safari.";
     }
     if (
       type === "network" ||
       type === "server-error" ||
       type === "socket-error" ||
+      type === "socket-closed" ||
       type === "disconnected"
     ) {
-      return "Сервер связи временно недоступен. Попробуйте ещё раз.";
+      return "Не удалось связаться сейчас. Нажмите ещё раз — обычно со второго раза получается.";
     }
     if (err && err.message) return err.message;
-    return fallback || "Ошибка связи";
+    return fallback || "Не получилось подключиться. Нажмите ещё раз.";
+  }
+
+  function wait(ms) {
+    return new Promise((resolve) => setTimeout(resolve, ms));
   }
 
   function createNetwork() {
@@ -72,6 +119,7 @@
     let roomCode = null;
     let timeConfig = { whiteSec: 60, blackSec: 60 };
     let hostStarted = false;
+    let generation = 0;
     const handlers = {
       ready: null,
       connected: null,
@@ -87,6 +135,7 @@
     }
 
     function cleanupPeer() {
+      generation += 1;
       try {
         if (conn) conn.close();
       } catch (_) {}
@@ -110,9 +159,10 @@
       });
     }
 
-    function wireConnection(connection, asHost) {
+    function wireConnection(connection, asHost, gen) {
       conn = connection;
       conn.on("open", () => {
+        if (gen !== generation) return;
         emit("status", "Связь установлена");
         if (asHost) {
           conn.send({
@@ -124,6 +174,7 @@
         }
       });
       conn.on("data", (data) => {
+        if (gen !== generation) return;
         if (!data || typeof data !== "object") return;
         if (data.type === "start" && role === "guest") {
           timeConfig = {
@@ -142,10 +193,12 @@
         if (data.type === "timeout") emit("timeout", data);
       });
       conn.on("close", () => {
+        if (gen !== generation) return;
         emit("status", "Связь разорвана");
         emit("closed");
       });
       conn.on("error", (err) => {
+        if (gen !== generation) return;
         emit("error", peerErrorMessage(err, "Ошибка связи"));
       });
     }
@@ -154,25 +207,106 @@
       handlers[event] = fn;
     }
 
-    function createRoom(options) {
+    function openPeer(idOrNull, serverIndex, gen) {
       return new Promise((resolve, reject) => {
         if (typeof Peer === "undefined") {
-          reject(new Error("PeerJS не загрузился. Проверьте интернет."));
+          reject(new Error("Библиотека связи не загрузилась. Обновите страницу."));
           return;
         }
-        cleanupPeer();
-        timeConfig = {
-          whiteSec: Math.max(5, Number(options && options.whiteSec) || 60),
-          blackSec: Math.max(5, Number(options && options.blackSec) || 60),
-        };
-        roomCode = randomCode();
-        role = "host";
-        const id = roomIdFromCode(roomCode);
         let settled = false;
-        emit("status", "Создаём комнату…");
-        peer = new Peer(id, PEER_OPTS);
+        const opts = peerOptions(serverIndex);
+        const nextPeer =
+          idOrNull == null ? new Peer(opts) : new Peer(idOrNull, opts);
+        peer = nextPeer;
 
-        peer.on("open", () => {
+        const timer = setTimeout(() => {
+          if (settled || gen !== generation) return;
+          settled = true;
+          try {
+            nextPeer.destroy();
+          } catch (_) {}
+          reject(Object.assign(new Error("timeout"), { type: "network" }));
+        }, OPEN_TIMEOUT_MS);
+
+        nextPeer.on("open", (openedId) => {
+          if (settled || gen !== generation) return;
+          settled = true;
+          clearTimeout(timer);
+          resolve(openedId || nextPeer.id);
+        });
+
+        nextPeer.on("error", (err) => {
+          if (settled || gen !== generation) return;
+          settled = true;
+          clearTimeout(timer);
+          try {
+            nextPeer.destroy();
+          } catch (_) {}
+          reject(err || Object.assign(new Error("peer-error"), { type: "network" }));
+        });
+      });
+    }
+
+    async function createRoom(options) {
+      if (typeof Peer === "undefined") {
+        throw new Error("Библиотека связи не загрузилась. Обновите страницу.");
+      }
+      cleanupPeer();
+      timeConfig = {
+        whiteSec: Math.max(5, Number(options && options.whiteSec) || 60),
+        blackSec: Math.max(5, Number(options && options.blackSec) || 60),
+      };
+      role = "host";
+      let lastError = null;
+
+      for (let attempt = 0; attempt < CREATE_TRIES; attempt++) {
+        const gen = generation;
+        const useAutoId = attempt === CREATE_TRIES - 1;
+        roomCode = useAutoId ? null : randomCode();
+        const peerId = useAutoId ? null : roomIdFromCode(roomCode);
+        emit(
+          "status",
+          attempt === 0
+            ? "Создаём комнату…"
+            : "Связь капризничает, пробуем ещё раз… (" +
+                (attempt + 1) +
+                "/" +
+                CREATE_TRIES +
+                ")"
+        );
+
+        try {
+          const openedId = await openPeer(peerId, attempt, gen);
+          if (gen !== generation) {
+            throw Object.assign(new Error("cancelled"), { type: "disconnected" });
+          }
+          // Запасной режим: показываем полный id, друг вводит его как код
+          if (useAutoId) roomCode = String(openedId || "");
+          if (!roomCode) roomCode = randomCode();
+
+          peer.on("error", (err) => {
+            if (gen !== generation) return;
+            emit(
+              "status",
+              "Связь с сервером моргает, но комната ещё жива. Код: " + roomCode
+            );
+            if (err && err.type) {
+              // не рвём уже созданную комнату из‑за позднего шума облака
+            }
+          });
+
+          peer.on("connection", (connection) => {
+            if (gen !== generation) {
+              connection.close();
+              return;
+            }
+            if (conn && conn.open) {
+              connection.close();
+              return;
+            }
+            wireConnection(connection, true, gen);
+          });
+
           emit("ready", {
             roomCode,
             role: "host",
@@ -180,93 +314,132 @@
             blackSec: timeConfig.blackSec,
           });
           emit("status", "Ждём друга… Код: " + roomCode);
-          if (!settled) {
-            settled = true;
-            resolve({ roomCode, ...timeConfig });
+          return { roomCode, ...timeConfig };
+        } catch (err) {
+          lastError = err;
+          if (gen !== generation) {
+            throw new Error("Создание комнаты отменено");
           }
-        });
-
-        peer.on("connection", (connection) => {
-          if (conn && conn.open) {
-            connection.close();
-            return;
+          try {
+            if (peer) peer.destroy();
+          } catch (_) {}
+          peer = null;
+          if (!isRetryablePeerError(err) && attempt < CREATE_TRIES - 1) {
+            // всё равно повторим пару раз — облако часто врёт типом ошибки
           }
-          wireConnection(connection, true);
-        });
+          await wait(400 + attempt * 350);
+        }
+      }
 
-        peer.on("error", (err) => {
-          const msg = peerErrorMessage(err, "Не удалось создать комнату");
-          if (settled) return;
-          settled = true;
-          emit("error", msg);
-          reject(new Error(msg));
-        });
-      });
+      const msg = peerErrorMessage(
+        lastError,
+        "Не получилось создать комнату. Нажмите «Создать комнату» ещё раз."
+      );
+      emit("error", msg);
+      throw new Error(msg);
     }
 
-    function joinRoom(code) {
-      return new Promise((resolve, reject) => {
-        if (typeof Peer === "undefined") {
-          reject(new Error("PeerJS не загрузился. Проверьте интернет."));
-          return;
+    async function joinRoom(code) {
+      if (typeof Peer === "undefined") {
+        throw new Error("Библиотека связи не загрузилась. Обновите страницу.");
+      }
+      const hostId = normalizeJoinTarget(code);
+      if (!hostId || hostId.replace(PREFIX, "").length < 4) {
+        throw new Error("Введите код комнаты");
+      }
+      cleanupPeer();
+      roomCode = String(code || "")
+        .trim()
+        .toUpperCase()
+        .replace(/[^A-Z0-9_-]/g, "");
+      if (hostId.indexOf(PREFIX) !== 0 && /[a-z]/.test(hostId)) {
+        roomCode = hostId;
+      } else if (hostId.indexOf(PREFIX) === 0) {
+        roomCode = hostId.slice(PREFIX.length).toUpperCase();
+      }
+      role = "guest";
+      let lastError = null;
+
+      for (let attempt = 0; attempt < JOIN_TRIES; attempt++) {
+        const gen = generation;
+        emit(
+          "status",
+          attempt === 0
+            ? "Подключаемся…"
+            : "Ещё попытка подключения… (" + (attempt + 1) + "/" + JOIN_TRIES + ")"
+        );
+
+        try {
+          await openPeer(null, attempt, gen);
+          if (gen !== generation) {
+            throw Object.assign(new Error("cancelled"), { type: "disconnected" });
+          }
+
+          const result = await new Promise((resolve, reject) => {
+            let settled = false;
+            const connection = peer.connect(hostId, {
+              reliable: true,
+              serialization: "json",
+            });
+            wireConnection(connection, false, gen);
+
+            const failTimer = setTimeout(() => {
+              if (settled || gen !== generation) return;
+              settled = true;
+              reject(
+                Object.assign(
+                  new Error(
+                    "Не удалось подключиться за 20 секунд. Проверьте код и что друг ждёт на экране «По сети»."
+                  ),
+                  { type: "peer-unavailable" }
+                )
+              );
+            }, 20000);
+
+            connection.on("open", () => {
+              if (settled || gen !== generation) return;
+              settled = true;
+              clearTimeout(failTimer);
+              resolve({ roomCode });
+            });
+
+            connection.on("error", (err) => {
+              if (settled || gen !== generation) return;
+              settled = true;
+              clearTimeout(failTimer);
+              reject(err || Object.assign(new Error("connect"), { type: "network" }));
+            });
+
+            peer.on("error", (err) => {
+              if (settled || gen !== generation) return;
+              settled = true;
+              clearTimeout(failTimer);
+              reject(err || Object.assign(new Error("peer"), { type: "network" }));
+            });
+          });
+
+          return result;
+        } catch (err) {
+          lastError = err;
+          if (gen !== generation) {
+            throw new Error("Подключение отменено");
+          }
+          try {
+            if (peer) peer.destroy();
+          } catch (_) {}
+          peer = null;
+          conn = null;
+          if (err && err.type === "peer-unavailable") break;
+          await wait(400 + attempt * 350);
         }
-        const normalized = String(code || "")
-          .trim()
-          .toUpperCase()
-          .replace(/[^A-Z0-9]/g, "");
-        if (normalized.length < 4) {
-          reject(new Error("Введите код комнаты"));
-          return;
-        }
-        cleanupPeer();
-        roomCode = normalized;
-        role = "guest";
-        const hostId = roomIdFromCode(roomCode);
-        let settled = false;
-        emit("status", "Подключаемся…");
-        peer = new Peer(undefined, PEER_OPTS);
+      }
 
-        const failTimer = setTimeout(() => {
-          if (settled) return;
-          settled = true;
-          const msg =
-            "Не удалось подключиться за 20 секунд. Проверьте код и что друг ждёт на экране «По сети».";
-          emit("error", msg);
-          cleanupPeer();
-          reject(new Error(msg));
-        }, 20000);
-
-        peer.on("open", () => {
-          const connection = peer.connect(hostId, {
-            reliable: true,
-            serialization: "json",
-          });
-          wireConnection(connection, false);
-          connection.on("open", () => {
-            if (settled) return;
-            settled = true;
-            clearTimeout(failTimer);
-            resolve({ roomCode });
-          });
-          connection.on("error", (err) => {
-            if (settled) return;
-            settled = true;
-            clearTimeout(failTimer);
-            const msg = peerErrorMessage(err, "Не удалось подключиться");
-            emit("error", msg);
-            reject(new Error(msg));
-          });
-        });
-
-        peer.on("error", (err) => {
-          if (settled) return;
-          settled = true;
-          clearTimeout(failTimer);
-          const msg = peerErrorMessage(err, "Не удалось подключиться");
-          emit("error", msg);
-          reject(new Error(msg));
-        });
-      });
+      const msg = peerErrorMessage(
+        lastError,
+        "Не получилось войти в комнату. Проверьте код и нажмите «Войти» ещё раз."
+      );
+      emit("error", msg);
+      throw new Error(msg);
     }
 
     function sendMove(move) {
