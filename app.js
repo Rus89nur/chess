@@ -83,6 +83,26 @@
   const accountCancel = document.getElementById("account-cancel");
   const accountLogout = document.getElementById("account-logout");
   const accountCancelUser = document.getElementById("account-cancel-user");
+  const accountLoginPanel = document.getElementById("account-login-panel");
+  const accountRegisterPanel = document.getElementById("account-register-panel");
+  const regStepEmail = document.getElementById("reg-step-email");
+  const regStepCode = document.getElementById("reg-step-code");
+  const regStepPassword = document.getElementById("reg-step-password");
+  const regEmail = document.getElementById("reg-email");
+  const regError = document.getElementById("reg-error");
+  const regSendCode = document.getElementById("reg-send-code");
+  const regBackLogin = document.getElementById("reg-back-login");
+  const regCodeNote = document.getElementById("reg-code-note");
+  const regCode = document.getElementById("reg-code");
+  const regCodeError = document.getElementById("reg-code-error");
+  const regVerifyCode = document.getElementById("reg-verify-code");
+  const regResendCode = document.getElementById("reg-resend-code");
+  const regBackEmail = document.getElementById("reg-back-email");
+  const regPassword = document.getElementById("reg-password");
+  const regPassword2 = document.getElementById("reg-password2");
+  const regPassError = document.getElementById("reg-pass-error");
+  const regFinish = document.getElementById("reg-finish");
+  const regBackCode = document.getElementById("reg-back-code");
 
   let game = null;
   let selected = null;
@@ -119,14 +139,44 @@
     accountBtn.title = "Прогресс: " + (user.progress.wins || 0) + " побед";
   }
 
+  function showRegStep(step) {
+    regStepEmail.hidden = step !== "email";
+    regStepCode.hidden = step !== "code";
+    regStepPassword.hidden = step !== "password";
+  }
+
+  function showLoginPanel() {
+    accountLoginPanel.hidden = false;
+    accountRegisterPanel.hidden = true;
+    accountNote.textContent =
+      "Войдите по почте, чтобы сохранять прогресс на этом устройстве.";
+    accountError.textContent = "";
+    regError.textContent = "";
+    regCodeError.textContent = "";
+    regPassError.textContent = "";
+  }
+
+  function showRegisterPanel() {
+    accountLoginPanel.hidden = true;
+    accountRegisterPanel.hidden = false;
+    ChessAccounts.clearPendingRegistration();
+    showRegStep("email");
+    accountNote.textContent = "Регистрация: сначала подтвердим почту кодом.";
+    regError.textContent = "";
+    regCodeError.textContent = "";
+    regPassError.textContent = "";
+    if (accountEmail.value && !regEmail.value) {
+      regEmail.value = accountEmail.value;
+    }
+  }
+
   function renderAccountModal() {
     const user = ChessAccounts.currentUser();
     accountError.textContent = "";
     if (!user) {
       accountGuestView.hidden = false;
       accountUserView.hidden = true;
-      accountNote.textContent =
-        "Войдите по почте, чтобы сохранять прогресс на этом устройстве.";
+      showLoginPanel();
       return;
     }
     accountGuestView.hidden = true;
@@ -151,7 +201,13 @@
   function closeAccountModal() {
     accountModal.hidden = true;
     accountError.textContent = "";
+    regError.textContent = "";
+    regCodeError.textContent = "";
+    regPassError.textContent = "";
     if (accountPassword) accountPassword.value = "";
+    if (regPassword) regPassword.value = "";
+    if (regPassword2) regPassword2.value = "";
+    if (regCode) regCode.value = "";
   }
 
   function applyAccountProgress(user) {
@@ -186,20 +242,62 @@
     }
   }
 
-  async function handleAccountRegister() {
+  function handleAccountRegister() {
+    showRegisterPanel();
+  }
+
+  async function handleRegSendCode() {
+    regError.textContent = "";
+    regSendCode.disabled = true;
     try {
-      const user = await ChessAccounts.register(
-        accountEmail.value,
-        accountPassword.value
-      );
+      const result = await ChessAccounts.startRegistration(regEmail.value);
+      showRegStep("code");
+      if (result.demo && result.demoCode) {
+        regCodeNote.textContent =
+          "Код отправлен. Пока почта в demo-режиме, ваш код: " +
+          result.demoCode +
+          ". Введите его ниже.";
+      } else {
+        regCodeNote.textContent =
+          "Мы отправили код на " + result.email + ". Введите его ниже.";
+      }
+      accountNote.textContent = "Шаг 2: введите код из письма";
+    } catch (err) {
+      regError.textContent = err.message || "Не удалось отправить код";
+    } finally {
+      regSendCode.disabled = false;
+    }
+  }
+
+  async function handleRegVerifyCode() {
+    regCodeError.textContent = "";
+    try {
+      await ChessAccounts.verifyRegistrationCode(regCode.value);
+      showRegStep("password");
+      accountNote.textContent = "Шаг 3: придумайте пароль";
+    } catch (err) {
+      regCodeError.textContent = err.message || "Неверный код";
+    }
+  }
+
+  async function handleRegFinish() {
+    regPassError.textContent = "";
+    if (regPassword.value !== regPassword2.value) {
+      regPassError.textContent = "Пароли не совпадают";
+      return;
+    }
+    try {
+      const user = await ChessAccounts.completeRegistration(regPassword.value);
       ChessAccounts.updateProgress({
         pieceStyle,
         difficulty,
       });
+      applyAccountProgress(user);
       refreshAccountButton();
       renderAccountModal();
+      accountNote.textContent = "Аккаунт создан. Добро пожаловать!";
     } catch (err) {
-      accountError.textContent = err.message || "Ошибка регистрации";
+      regPassError.textContent = err.message || "Не удалось создать аккаунт";
     }
   }
 
@@ -1176,6 +1274,19 @@
   accountLogin.addEventListener("click", handleAccountLogin);
   accountRegister.addEventListener("click", handleAccountRegister);
   accountLogout.addEventListener("click", handleAccountLogout);
+  regSendCode.addEventListener("click", handleRegSendCode);
+  regResendCode.addEventListener("click", handleRegSendCode);
+  regVerifyCode.addEventListener("click", handleRegVerifyCode);
+  regFinish.addEventListener("click", handleRegFinish);
+  regBackLogin.addEventListener("click", showLoginPanel);
+  regBackEmail.addEventListener("click", () => {
+    showRegStep("email");
+    accountNote.textContent = "Регистрация: сначала подтвердим почту кодом.";
+  });
+  regBackCode.addEventListener("click", () => {
+    showRegStep("code");
+    accountNote.textContent = "Шаг 2: введите код из письма";
+  });
   accountModal.addEventListener("click", (event) => {
     if (event.target === accountModal) closeAccountModal();
   });

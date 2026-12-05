@@ -3,6 +3,7 @@
 
   const ACCOUNTS_KEY = "chess-accounts-v1";
   const SESSION_KEY = "chess-session-email";
+  const PENDING_KEY = "chess-pending-register";
 
   function normalizeEmail(email) {
     return String(email || "")
@@ -71,30 +72,134 @@
     };
   }
 
-  async function register(email, password) {
+  function makeCode() {
+    return String(Math.floor(100000 + Math.random() * 900000));
+  }
+
+  function emailConfig() {
+    return global.CHESS_EMAIL || {};
+  }
+
+  function emailConfigured() {
+    const cfg = emailConfig();
+    return Boolean(cfg.publicKey && cfg.serviceId && cfg.templateId);
+  }
+
+  async function sendCodeEmail(email, code) {
+    const cfg = emailConfig();
+    if (!emailConfigured()) {
+      if (cfg.demoMode) {
+        return { demo: true, code };
+      }
+      throw new Error(
+        "Почта ещё не настроена. Заполните email-config.js (EmailJS)."
+      );
+    }
+    if (typeof emailjs === "undefined") {
+      throw new Error("Библиотека EmailJS не загрузилась");
+    }
+    emailjs.init({ publicKey: cfg.publicKey });
+    await emailjs.send(cfg.serviceId, cfg.templateId, {
+      to_email: email,
+      email: email,
+      code: code,
+      site: "Шахматы — Проект Арсений",
+    });
+    return { demo: Boolean(cfg.demoMode), code: cfg.demoMode ? code : null };
+  }
+
+  async function startRegistration(email) {
     const normalized = normalizeEmail(email);
     if (!isValidEmail(normalized)) {
       throw new Error("Введите корректную почту");
+    }
+    const all = loadAll();
+    if (all[normalized]) {
+      throw new Error("Такой аккаунт уже есть — войдите");
+    }
+    const code = makeCode();
+    const salt = crypto.getRandomValues(new Uint32Array(2)).join("-");
+    const codeHash = await hashPassword(code, salt);
+    const pending = {
+      email: normalized,
+      salt,
+      codeHash,
+      expiresAt: Date.now() + 15 * 60 * 1000,
+      verified: false,
+    };
+    sessionStorage.setItem(PENDING_KEY, JSON.stringify(pending));
+    const sent = await sendCodeEmail(normalized, code);
+    return {
+      email: normalized,
+      demo: Boolean(sent.demo),
+      demoCode: sent.demo ? code : null,
+    };
+  }
+
+  function getPending() {
+    try {
+      const raw = sessionStorage.getItem(PENDING_KEY);
+      if (!raw) return null;
+      const pending = JSON.parse(raw);
+      if (!pending || !pending.email) return null;
+      if (Date.now() > pending.expiresAt) {
+        sessionStorage.removeItem(PENDING_KEY);
+        return null;
+      }
+      return pending;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  async function verifyRegistrationCode(code) {
+    const pending = getPending();
+    if (!pending) {
+      throw new Error("Сначала запросите код на почту");
+    }
+    const entered = String(code || "").trim();
+    if (!/^\d{6}$/.test(entered)) {
+      throw new Error("Введите 6-значный код из письма");
+    }
+    const codeHash = await hashPassword(entered, pending.salt);
+    if (codeHash !== pending.codeHash) {
+      throw new Error("Неверный код");
+    }
+    pending.verified = true;
+    sessionStorage.setItem(PENDING_KEY, JSON.stringify(pending));
+    return { email: pending.email };
+  }
+
+  async function completeRegistration(password) {
+    const pending = getPending();
+    if (!pending || !pending.verified) {
+      throw new Error("Сначала подтвердите код с почты");
     }
     if (String(password || "").length < 4) {
       throw new Error("Пароль не короче 4 символов");
     }
     const all = loadAll();
-    if (all[normalized]) {
-      throw new Error("Такой аккаунт уже есть");
+    if (all[pending.email]) {
+      sessionStorage.removeItem(PENDING_KEY);
+      throw new Error("Такой аккаунт уже есть — войдите");
     }
     const salt = crypto.getRandomValues(new Uint32Array(2)).join("-");
     const passHash = await hashPassword(password, salt);
-    all[normalized] = {
-      email: normalized,
+    all[pending.email] = {
+      email: pending.email,
       salt,
       passHash,
       progress: defaultProgress(),
       createdAt: Date.now(),
     };
     saveAll(all);
-    setSessionEmail(normalized);
+    sessionStorage.removeItem(PENDING_KEY);
+    setSessionEmail(pending.email);
     return currentUser();
+  }
+
+  function clearPendingRegistration() {
+    sessionStorage.removeItem(PENDING_KEY);
   }
 
   async function login(email, password) {
@@ -154,7 +259,10 @@
 
   global.ChessAccounts = {
     currentUser,
-    register,
+    startRegistration,
+    verifyRegistrationCode,
+    completeRegistration,
+    clearPendingRegistration,
     login,
     logout,
     updateProgress,
@@ -162,5 +270,6 @@
     recordLoss,
     recordDraw,
     isValidEmail,
+    emailConfigured,
   };
 })(typeof window !== "undefined" ? window : globalThis);

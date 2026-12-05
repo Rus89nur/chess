@@ -23,3 +23,12 @@ python3 -m http.server 8080 --bind 127.0.0.1
 ## Деплой
 
 Публичный репозиторий. GitHub Actions (`.github/workflows/deploy-pages.yml`) публикует `main` на GitHub Pages.
+
+
+## Почта для регистрации (EmailJS)
+
+1. Зарегистрируйтесь на [emailjs.com](https://www.emailjs.com/).
+2. Подключите почтовый сервис и создайте шаблон с полями `{{to_email}}`, `{{code}}`, `{{site}}`.
+   В поле **To** шаблона укажите `{{to_email}}`.
+3. Пропишите ключи в `email-config.js` и поставьте `demoMode: false`.
+4. Пока ключи пустые и `demoMode: true`, код показывается на экране (для проверки без почты).
