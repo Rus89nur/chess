@@ -15,6 +15,7 @@
 
   const home = document.getElementById("screen-home");
   const modeScreen = document.getElementById("screen-mode");
+  const difficultyScreen = document.getElementById("screen-difficulty");
   const boardScreen = document.getElementById("screen-board");
   const boardEl = document.getElementById("board");
   const statusEl = document.getElementById("board-status");
@@ -24,6 +25,8 @@
   const btnModeBot = document.getElementById("btn-mode-bot");
   const btnModeHotseat = document.getElementById("btn-mode-hotseat");
   const btnModeBack = document.getElementById("btn-mode-back");
+  const btnDiffStart = document.getElementById("btn-diff-start");
+  const btnDiffBack = document.getElementById("btn-diff-back");
   const teacherPanel = document.getElementById("teacher-panel");
   const teacherText = document.getElementById("teacher-text");
   const teacherHint = document.getElementById("teacher-hint");
@@ -84,7 +87,7 @@
       btn.className =
         "level-btn" + (level.accent === "magnus" ? " level-btn-magnus" : "");
       btn.dataset.level = String(level.id);
-      btn.textContent = level.id === 8 ? "M" : String(level.id);
+      btn.textContent = level.title;
       btn.title = level.title;
       btn.addEventListener("click", () => saveDifficulty(level.id));
       levelGrid.appendChild(btn);
@@ -104,6 +107,7 @@
   function hideAllScreens() {
     home.hidden = true;
     modeScreen.hidden = true;
+    difficultyScreen.hidden = true;
     boardScreen.hidden = true;
   }
 
@@ -117,6 +121,13 @@
     clearBotTimer();
     hideAllScreens();
     modeScreen.hidden = false;
+  }
+
+  function showDifficulty() {
+    clearBotTimer();
+    hideAllScreens();
+    difficultyScreen.hidden = false;
+    syncLevelUI();
   }
 
   function showBoard() {
@@ -427,9 +438,14 @@
 
   btnPlay.addEventListener("click", showMode);
   btnModeBack.addEventListener("click", showHome);
-  btnModeBot.addEventListener("click", () => startGame(true));
+  btnModeBot.addEventListener("click", showDifficulty);
   btnModeHotseat.addEventListener("click", () => startGame(false));
-  btnBack.addEventListener("click", showMode);
+  btnDiffStart.addEventListener("click", () => startGame(true));
+  btnDiffBack.addEventListener("click", showMode);
+  btnBack.addEventListener("click", () => {
+    if (vsBot) showDifficulty();
+    else showMode();
+  });
   btnTeacher.addEventListener("click", toggleTeacher);
 
   function toggleInfo(event) {
