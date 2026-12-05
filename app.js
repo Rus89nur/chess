@@ -313,6 +313,15 @@
     refreshIncomingButton();
   }
 
+  // Два PeerJS сразу (профиль + комната) ломают облачный сервер — на время партии профиль глушим.
+  function pauseSocialForNetwork() {
+    social.stop();
+  }
+
+  function resumeSocialAfterNetwork() {
+    if (ChessAccounts.currentUser()) social.start();
+  }
+
   async function handleAccountLogin() {
     try {
       const user = await ChessAccounts.login(
@@ -527,11 +536,17 @@
     setFriendsStatus("Создаём комнату и отправляем вызов…", false);
     try {
       const user = ChessAccounts.currentUser();
+      pauseSocialForNetwork();
       const room = await network.createRoom({
         whiteSec: 60,
         blackSec: 60,
         profile: ChessAccounts.publicSnapshot(user),
       });
+      resumeSocialAfterNetwork();
+      const ready = await social.whenReady(5000);
+      if (!ready) {
+        throw new Error("Не удалось подключить профиль для вызова. Попробуйте ещё раз.");
+      }
       await social.sendChallenge(email, room.roomCode, {
         whiteSec: 60,
         blackSec: 60,
@@ -546,6 +561,7 @@
       );
     } catch (err) {
       disconnectNetwork();
+      resumeSocialAfterNetwork();
       setFriendsStatus(err.message || "Не удалось вызвать", true);
     }
   }
@@ -847,12 +863,15 @@
   function showHome() {
     clearBotTimer();
     disconnectNetwork();
+    resumeSocialAfterNetwork();
     hideAllScreens();
     home.hidden = false;
   }
 
   function showMode() {
     clearBotTimer();
+    disconnectNetwork();
+    resumeSocialAfterNetwork();
     hideAllScreens();
     modeScreen.hidden = false;
   }
@@ -968,6 +987,7 @@
   function showNetwork() {
     if (!requireAccount("Играть по сети можно только с аккаунтом.")) return;
     clearBotTimer();
+    pauseSocialForNetwork();
     hideAllScreens();
     networkScreen.hidden = false;
     networkOpponentEmail = null;
@@ -1532,6 +1552,7 @@
   if (btnFriendsBack) {
     btnFriendsBack.addEventListener("click", () => {
       disconnectNetwork();
+      resumeSocialAfterNetwork();
       showMode();
     });
   }
@@ -1539,6 +1560,7 @@
   btnDiffBack.addEventListener("click", showMode);
   btnNetBack.addEventListener("click", () => {
     disconnectNetwork();
+    resumeSocialAfterNetwork();
     showMode();
   });
   btnNetCreate.addEventListener("click", async () => {

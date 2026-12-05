@@ -218,10 +218,32 @@
       email = null;
     }
 
+    function whenReady(timeoutMs) {
+      return new Promise((resolve) => {
+        if (peer && peer.open) {
+          resolve(true);
+          return;
+        }
+        const started = Date.now();
+        const timer = setInterval(() => {
+          if (peer && peer.open) {
+            clearInterval(timer);
+            resolve(true);
+            return;
+          }
+          if (Date.now() - started > (timeoutMs || 5000)) {
+            clearInterval(timer);
+            resolve(false);
+          }
+        }, 100);
+      });
+    }
+
     return {
       on,
       start,
       stop,
+      whenReady,
       sendFriendRequest,
       acceptRequest,
       sendChallenge,

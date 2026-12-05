@@ -19,6 +19,22 @@
       .replace(/[^A-Z0-9]/g, "");
   }
 
+  function peerErrorMessage(err, fallback) {
+    const type = err && err.type;
+    if (type === "unavailable-id") return "Код занят, попробуйте ещё раз";
+    if (type === "peer-unavailable") return "Комната не найдена. Проверьте код.";
+    if (
+      type === "network" ||
+      type === "server-error" ||
+      type === "socket-error" ||
+      type === "disconnected"
+    ) {
+      return "Сервер связи временно недоступен. Нажмите ещё раз через пару секунд.";
+    }
+    if (err && err.message) return err.message;
+    return fallback || "Ошибка связи";
+  }
+
   function createNetwork() {
     let peer = null;
     let conn = null;
@@ -28,6 +44,7 @@
     let myProfile = null;
     let opponentProfile = null;
     let hostStarted = false;
+    let roomReady = false;
     const handlers = {
       ready: null,
       connected: null,
@@ -54,6 +71,7 @@
       peer = null;
       opponentProfile = null;
       hostStarted = false;
+      roomReady = false;
     }
 
     function noteOpponent(profile) {
@@ -89,7 +107,6 @@
             blackSec: timeConfig.blackSec,
             profile: myProfile,
           });
-          // Ждём hello с профилем соперника, но не дольше 1.2с
           setTimeout(emitHostConnected, 1200);
         } else if (myProfile) {
           conn.send({ type: "hello", profile: myProfile });
@@ -127,7 +144,7 @@
         emit("closed");
       });
       conn.on("error", (err) => {
-        emit("error", err && err.message ? err.message : "Ошибка связи");
+        emit("error", peerErrorMessage(err, "Ошибка связи"));
       });
     }
 
@@ -150,10 +167,12 @@
         roomCode = randomCode();
         role = "host";
         const id = roomIdFromCode(roomCode);
+        let settled = false;
         emit("status", "Создаём комнату…");
         peer = new Peer(id, { debug: 0 });
 
         peer.on("open", () => {
+          roomReady = true;
           emit("ready", {
             roomCode,
             role: "host",
@@ -161,7 +180,10 @@
             blackSec: timeConfig.blackSec,
           });
           emit("status", "Ждём друга… Код: " + roomCode);
-          resolve({ roomCode, ...timeConfig });
+          if (!settled) {
+            settled = true;
+            resolve({ roomCode, ...timeConfig });
+          }
         });
 
         peer.on("connection", (connection) => {
@@ -173,12 +195,13 @@
         });
 
         peer.on("error", (err) => {
-          const msg =
-            err && err.type === "unavailable-id"
-              ? "Код занят, попробуйте ещё раз"
-              : err && err.message
-                ? err.message
-                : "Не удалось создать комнату";
+          const msg = peerErrorMessage(err, "Не удалось создать комнату");
+          // После успешного создания не затираем код красной ошибкой от шума PeerJS
+          if (settled || roomReady) {
+            emit("status", "Ждём друга… Код: " + roomCode);
+            return;
+          }
+          settled = true;
           emit("error", msg);
           reject(new Error(msg));
         });
@@ -204,10 +227,10 @@
         roomCode = normalized;
         role = "guest";
         const hostId = roomIdFromCode(roomCode);
+        let settled = false;
         emit("status", "Подключаемся…");
         peer = new Peer(undefined, { debug: 0 });
 
-        let settled = false;
         peer.on("open", () => {
           const connection = peer.connect(hostId, {
             reliable: true,
@@ -215,6 +238,7 @@
           });
           wireConnection(connection, false);
           connection.on("open", () => {
+            roomReady = true;
             if (!settled) {
               settled = true;
               resolve({ roomCode });
@@ -223,17 +247,11 @@
         });
 
         peer.on("error", (err) => {
-          const msg =
-            err && err.type === "peer-unavailable"
-              ? "Комната не найдена. Проверьте код."
-              : err && err.message
-                ? err.message
-                : "Не удалось подключиться";
+          const msg = peerErrorMessage(err, "Не удалось подключиться");
+          if (settled) return;
+          settled = true;
           emit("error", msg);
-          if (!settled) {
-            settled = true;
-            reject(new Error(msg));
-          }
+          reject(new Error(msg));
         });
       });
     }
