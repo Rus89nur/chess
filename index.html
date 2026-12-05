@@ -11,6 +11,10 @@
         --ink: #f8fafc;
         --muted: #94a3b8;
         --accent: #22c55e;
+        --light-sq: #e8edf5;
+        --dark-sq: #4a6fa5;
+        --piece-w: #f8fafc;
+        --piece-b: #0f172a;
       }
 
       * { box-sizing: border-box; }
@@ -39,7 +43,11 @@
         user-select: none;
       }
 
-      main {
+      .screen[hidden] {
+        display: none !important;
+      }
+
+      #screen-home {
         width: min(92vw, 420px);
         padding: 2.5rem 2rem;
         text-align: center;
@@ -62,24 +70,127 @@
       }
 
       h1 {
-        margin: 0 0 0.55rem;
+        margin: 0 0 1.25rem;
         font-size: clamp(1.8rem, 5vw, 2.2rem);
         font-weight: 700;
       }
 
-      p {
+      .btn {
+        appearance: none;
+        border: 0;
+        cursor: pointer;
+        font: inherit;
+        font-weight: 650;
+        border-radius: 12px;
+        padding: 0.75rem 1.4rem;
+        transition: transform 0.12s ease, background 0.12s ease;
+      }
+
+      .btn:active {
+        transform: scale(0.98);
+      }
+
+      .btn-play {
+        background: var(--accent);
+        color: #052e16;
+        min-width: 10rem;
+      }
+
+      .btn-play:hover {
+        background: #4ade80;
+      }
+
+      .btn-back {
+        background: color-mix(in srgb, white 10%, transparent);
+        color: var(--ink);
+        border: 1px solid color-mix(in srgb, white 14%, transparent);
+        padding: 0.55rem 1rem;
+      }
+
+      .btn-back:hover {
+        background: color-mix(in srgb, white 16%, transparent);
+      }
+
+      #screen-board {
+        width: min(94vw, 560px);
+        display: grid;
+        gap: 1rem;
+        justify-items: center;
+      }
+
+      .board-toolbar {
+        width: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+      }
+
+      .board-title {
         margin: 0;
-        color: var(--muted);
-        line-height: 1.5;
+        font-size: 1.15rem;
+        font-weight: 650;
+      }
+
+      .board {
+        width: min(90vw, 480px);
+        aspect-ratio: 1;
+        display: grid;
+        grid-template-columns: repeat(8, 1fr);
+        grid-template-rows: repeat(8, 1fr);
+        border-radius: 10px;
+        overflow: hidden;
+        box-shadow:
+          0 0 0 2px color-mix(in srgb, white 12%, transparent),
+          0 18px 40px rgba(0, 0, 0, 0.35);
+        user-select: none;
+      }
+
+      .square {
+        display: grid;
+        place-items: center;
+        font-size: clamp(1.6rem, 7vw, 3rem);
+        line-height: 1;
+      }
+
+      .square.light {
+        background: var(--light-sq);
+      }
+
+      .square.dark {
+        background: var(--dark-sq);
+      }
+
+      .piece.white {
+        color: var(--piece-w);
+        text-shadow: 0 1px 0 rgba(0, 0, 0, 0.35);
+      }
+
+      .piece.black {
+        color: var(--piece-b);
+        text-shadow: 0 1px 0 rgba(255, 255, 255, 0.2);
       }
     </style>
   </head>
   <body>
-    <p class="version" id="app-version">v0.1.1</p>
-    <main>
+    <p class="version" id="app-version">v0.2.0</p>
+
+    <section id="screen-home" class="screen" aria-label="Стартовый экран">
       <div class="mark" aria-hidden="true">♟</div>
       <h1>Шахматы</h1>
-      <p>Скоро здесь появится игра.</p>
-    </main>
+      <button type="button" class="btn btn-play" id="btn-play">Играть</button>
+    </section>
+
+    <section id="screen-board" class="screen" hidden aria-label="Шахматная доска">
+      <div class="board-toolbar">
+        <button type="button" class="btn btn-back" id="btn-back">Назад</button>
+        <p class="board-title">Партия</p>
+        <span aria-hidden="true" style="width: 4.5rem"></span>
+      </div>
+      <div class="board" id="board" role="grid" aria-label="Доска 8 на 8"></div>
+    </section>
+
+    <script src="chess.js?v=0.2.0"></script>
+    <script src="app.js?v=0.2.0"></script>
   </body>
 </html>
