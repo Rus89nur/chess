@@ -318,14 +318,91 @@
         font-size: 0.88rem;
         line-height: 1.4;
       }
+
+      .level-block {
+        margin: 0 0 1.25rem;
+        text-align: left;
+      }
+
+      .level-label {
+        margin: 0 0 0.45rem;
+        color: var(--muted);
+        font-size: 0.85rem;
+        font-weight: 650;
+      }
+
+      .level-grid {
+        display: grid;
+        grid-template-columns: repeat(7, 1fr);
+        gap: 0.35rem;
+      }
+
+      .level-btn {
+        appearance: none;
+        border: 1px solid color-mix(in srgb, white 14%, transparent);
+        background: color-mix(in srgb, white 8%, transparent);
+        color: var(--ink);
+        border-radius: 10px;
+        padding: 0.55rem 0;
+        font: inherit;
+        font-weight: 700;
+        cursor: pointer;
+      }
+
+      .level-btn:hover {
+        background: color-mix(in srgb, white 14%, transparent);
+      }
+
+      .level-btn.is-on {
+        background: color-mix(in srgb, var(--accent) 28%, transparent);
+        border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+        color: #dcfce7;
+      }
+
+      .level-name {
+        margin: 0.45rem 0 0;
+        color: #cbd5e1;
+        font-size: 0.88rem;
+        text-align: center;
+      }
+
+      .board-meta {
+        width: 100%;
+        display: flex;
+        justify-content: center;
+        gap: 0.75rem;
+        flex-wrap: wrap;
+      }
+
+      .board-meta select {
+        appearance: none;
+        background: color-mix(in srgb, var(--panel) 92%, transparent);
+        color: var(--ink);
+        border: 1px solid color-mix(in srgb, white 14%, transparent);
+        border-radius: 10px;
+        padding: 0.45rem 0.7rem;
+        font: inherit;
+        font-size: 0.9rem;
+      }
+
+      .teacher-grade.terrible {
+        background: color-mix(in srgb, #ef4444 35%, transparent);
+        color: #fecaca;
+      }
+
     </style>
   </head>
   <body>
-    <p class="version" id="app-version">v0.4.1</p>
+    <p class="version" id="app-version">v0.5.0</p>
 
-    <section id="screen-home" class="screen" aria-label="Стартовый экран">
+        <section id="screen-home" class="screen" aria-label="Стартовый экран">
       <div class="mark" aria-hidden="true">♟</div>
       <h1>Шахматы</h1>
+      <div class="level-block">
+        <p class="level-label">Сложность бота</p>
+        <div class="level-grid" id="level-grid" role="group" aria-label="Уровень сложности"></div>
+        <p class="level-name" id="level-name">3 · Нормально</p>
+      </div>
       <button type="button" class="btn btn-play" id="btn-play">Играть</button>
     </section>
 
@@ -336,6 +413,12 @@
         <button type="button" class="btn btn-tool btn-teacher" id="btn-teacher" aria-pressed="false">
           Учитель
         </button>
+      </div>
+      <div class="board-meta">
+        <label>
+          Уровень
+          <select id="level-select" aria-label="Уровень сложности"></select>
+        </label>
       </div>
       <div class="board-wrap">
         <div class="board" id="board" role="grid" aria-label="Доска 8 на 8"></div>
@@ -349,8 +432,9 @@
       </aside>
     </section>
 
-    <script src="chess.js?v=0.4.1"></script>
-    <script src="teacher.js?v=0.4.1"></script>
-    <script src="app.js?v=0.4.1"></script>
+    <script src="chess.js?v=0.5.0"></script>
+    <script src="bot.js?v=0.5.0"></script>
+    <script src="teacher.js?v=0.5.0"></script>
+    <script src="app.js?v=0.5.0"></script>
   </body>
 </html>

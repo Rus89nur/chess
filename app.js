@@ -10,8 +10,8 @@
     p: "♟",
   };
 
-  const PIECE_VALUE = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
   const ANIM_MS = 280;
+  const LEVEL_KEY = "chess-bot-level";
 
   const home = document.getElementById("screen-home");
   const boardScreen = document.getElementById("screen-board");
@@ -23,6 +23,9 @@
   const teacherPanel = document.getElementById("teacher-panel");
   const teacherText = document.getElementById("teacher-text");
   const teacherHint = document.getElementById("teacher-hint");
+  const levelGrid = document.getElementById("level-grid");
+  const levelName = document.getElementById("level-name");
+  const levelSelect = document.getElementById("level-select");
 
   let game = null;
   let selected = null;
@@ -31,6 +34,57 @@
   let botTimer = null;
   let busy = false;
   let teacherOn = false;
+  let difficulty = 3;
+
+  function loadDifficulty() {
+    const raw = Number(localStorage.getItem(LEVEL_KEY));
+    if (raw >= 1 && raw <= 7) difficulty = raw;
+  }
+
+  function saveDifficulty(level) {
+    difficulty = level;
+    localStorage.setItem(LEVEL_KEY, String(level));
+    syncLevelUI();
+  }
+
+  function levelTitle(id) {
+    const found = ChessBot.LEVELS.find((l) => l.id === id);
+    return found ? found.title : "Уровень " + id;
+  }
+
+  function syncLevelUI() {
+    levelName.textContent = levelTitle(difficulty);
+    levelGrid.querySelectorAll(".level-btn").forEach((btn) => {
+      const on = Number(btn.dataset.level) === difficulty;
+      btn.classList.toggle("is-on", on);
+      btn.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+    if (levelSelect) levelSelect.value = String(difficulty);
+  }
+
+  function buildLevelUI() {
+    levelGrid.replaceChildren();
+    levelSelect.replaceChildren();
+    ChessBot.LEVELS.forEach((level) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "level-btn";
+      btn.dataset.level = String(level.id);
+      btn.textContent = String(level.id);
+      btn.title = level.title;
+      btn.addEventListener("click", () => saveDifficulty(level.id));
+      levelGrid.appendChild(btn);
+
+      const opt = document.createElement("option");
+      opt.value = String(level.id);
+      opt.textContent = level.title;
+      levelSelect.appendChild(opt);
+    });
+    levelSelect.addEventListener("change", () => {
+      saveDifficulty(Number(levelSelect.value));
+    });
+    syncLevelUI();
+  }
 
   function showHome() {
     clearBotTimer();
@@ -75,7 +129,7 @@
     if (state.status === "stalemate") return "Пат — ничья";
     if (busy || state.turn === "b") return "Ход бота…";
     if (state.status === "check") return "Шах! Ваш ход";
-    return "Ваш ход";
+    return "Ваш ход · ур. " + difficulty;
   }
 
   function setTeacherComment(review) {
@@ -86,10 +140,11 @@
       grade.className = "teacher-grade " + review.grade;
       grade.textContent = review.gradeLabel;
       teacherText.appendChild(grade);
-      teacherText.appendChild(document.createTextNode(review.text));
+      teacherText.appendChild(document.createTextNode(" " + review.text));
       teacherHint.textContent = review.hint || "";
     } else {
-      teacherText.textContent = "Жду ход — оценю и коротко объясню.";
+      teacherText.textContent =
+        "Включено. Буду честно разносить слабые ходы и хвалить сильные.";
       teacherHint.textContent = "";
     }
   }
@@ -192,7 +247,7 @@
     });
   }
 
-  function reviewAndShow(before, move, side) {
+  function reviewAndShow(before, move, side, alternatives) {
     if (!teacherOn) return;
     const after = game.getState();
     const review = ChessTeacher.commentMove({
@@ -201,13 +256,15 @@
       move,
       side,
       game,
+      alternatives,
     });
     setTeacherComment(review);
   }
 
-  async function performMove(move, side) {
+  async function performMove(move, side, alternatives) {
     const before = game.getState();
     const piece = before.board[move.from.r][move.from.c];
+    const alts = alternatives || collectMoves();
     busy = true;
     clearSelection();
     renderBoard();
@@ -221,34 +278,10 @@
     }
 
     lastMove = { from: { ...move.from }, to: { ...move.to } };
-    reviewAndShow(before, move, side);
+    reviewAndShow(before, move, side, alts);
     busy = false;
     renderBoard();
     return result;
-  }
-
-  function pickBotMove(moves, board) {
-    let best = -Infinity;
-    const choices = [];
-
-    for (const move of moves) {
-      let score = 0;
-      const target = board[move.to.r][move.to.c];
-      if (target) score += 10 * (PIECE_VALUE[target.type] || 0);
-      if (move.enPassant) score += 10;
-      score += (3.5 - Math.abs(move.to.c - 3.5)) * 0.05;
-      score += (3.5 - Math.abs(move.to.r - 3.5)) * 0.03;
-
-      if (score > best) {
-        best = score;
-        choices.length = 0;
-        choices.push(move);
-      } else if (score === best) {
-        choices.push(move);
-      }
-    }
-
-    return choices[Math.floor(Math.random() * choices.length)];
   }
 
   function scheduleBotMove() {
@@ -267,6 +300,7 @@
     busy = true;
     renderBoard();
 
+    const thinkMs = 220 + difficulty * 70;
     botTimer = setTimeout(async () => {
       botTimer = null;
       const now = game.getState();
@@ -283,9 +317,9 @@
         return;
       }
 
-      const choice = pickBotMove(moves, now.board);
-      await performMove(choice, "b");
-    }, 380);
+      const choice = ChessBot.pickMove(game, moves, difficulty);
+      await performMove(choice, "b", moves);
+    }, thinkMs);
   }
 
   async function onSquareClick(event) {
@@ -307,7 +341,8 @@
     if (selected) {
       const move = legalTargets.find((m) => m.to.r === r && m.to.c === c);
       if (move) {
-        const result = await performMove(move, "w");
+        const alternatives = collectMoves();
+        const result = await performMove(move, "w", alternatives);
         if (result && result.ok) scheduleBotMove();
         return;
       }
@@ -329,9 +364,7 @@
     btnTeacher.classList.toggle("is-on", teacherOn);
     btnTeacher.setAttribute("aria-pressed", teacherOn ? "true" : "false");
     teacherPanel.hidden = !teacherOn;
-    if (teacherOn) {
-      setTeacherComment(null);
-    }
+    if (teacherOn) setTeacherComment(null);
   }
 
   function startGame() {
@@ -344,6 +377,9 @@
     showBoard();
     if (teacherOn) setTeacherComment(null);
   }
+
+  loadDifficulty();
+  buildLevelUI();
 
   btnPlay.addEventListener("click", startGame);
   btnBack.addEventListener("click", showHome);
