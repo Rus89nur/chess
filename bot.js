@@ -13,7 +13,7 @@
     { id: 7, title: "7 · Мастер", blunderChance: 0, depth: 2, noise: 0, candidates: 10, accent: null },
     {
       id: 8,
-      title: "8 · Магнус",
+      title: "Магнус",
       blunderChance: 0,
       depth: 5,
       noise: 0,

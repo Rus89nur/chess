@@ -19,6 +19,42 @@
         p: "💂",
       },
     },
+    fantasy: {
+      id: "fantasy",
+      title: "Фэнтези",
+      glyphs: {
+        k: "🧙",
+        q: "🧝",
+        r: "🏯",
+        b: "🔮",
+        n: "🐉",
+        p: "⚔️",
+      },
+    },
+    space: {
+      id: "space",
+      title: "Космос",
+      glyphs: {
+        k: "🛸",
+        q: "👽",
+        r: "🛰️",
+        b: "🚀",
+        n: "☄️",
+        p: "⭐",
+      },
+    },
+    ocean: {
+      id: "ocean",
+      title: "Океан",
+      glyphs: {
+        k: "🐋",
+        q: "🧜",
+        r: "🪸",
+        b: "🐙",
+        n: "🐬",
+        p: "🐟",
+      },
+    },
   };
 
   const ANIM_MS = 280;
@@ -350,8 +386,9 @@
 
   function applyPieceStyle() {
     const id = activeStyleId();
-    document.body.classList.toggle("piece-style-military", id === "military");
-    document.body.classList.toggle("piece-style-classic", id === "classic");
+    Object.keys(STYLES).forEach((styleId) => {
+      document.body.classList.toggle("piece-style-" + styleId, id === styleId);
+    });
     styleOptions.querySelectorAll(".style-btn").forEach((btn) => {
       const on = btn.dataset.style === pieceStyle;
       btn.classList.toggle("is-on", on);

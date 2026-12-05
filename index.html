@@ -398,18 +398,25 @@
 
 
       .level-btn-magnus {
-        color: #ef4444;
+        color: #ef4444 !important;
         border-color: color-mix(in srgb, #ef4444 55%, transparent);
         font-weight: 800;
+        letter-spacing: 0.02em;
+      }
+
+      .level-btn-magnus:hover {
+        color: #f87171 !important;
+        background: color-mix(in srgb, #ef4444 14%, transparent);
       }
 
       .level-btn-magnus.is-on {
         background: color-mix(in srgb, #ef4444 28%, transparent);
         border-color: #ef4444;
-        color: #fecaca;
+        color: #fecaca !important;
       }
 
-      .level-name.is-magnus {
+      .level-name.is-magnus,
+      .diff-current.is-magnus {
         color: #ef4444;
         font-weight: 800;
       }
@@ -627,10 +634,6 @@
         font-weight: 750;
       }
 
-      .diff-current.is-magnus {
-        color: #ef4444;
-      }
-
       @media (max-width: 520px) {
         #screen-difficulty {
           grid-template-columns: 1fr;
@@ -781,8 +784,29 @@
         --dark-sq: #2e5a3c;
       }
 
+      body.piece-style-fantasy {
+        --light-sq: #ede7f6;
+        --dark-sq: #5e35b1;
+      }
+
+      body.piece-style-space {
+        --light-sq: #e3f2fd;
+        --dark-sq: #1a237e;
+      }
+
+      body.piece-style-ocean {
+        --light-sq: #e0f7fa;
+        --dark-sq: #00695c;
+      }
+
       body.piece-style-military .piece,
-      body.piece-style-military .fly-piece {
+      body.piece-style-military .fly-piece,
+      body.piece-style-fantasy .piece,
+      body.piece-style-fantasy .fly-piece,
+      body.piece-style-space .piece,
+      body.piece-style-space .fly-piece,
+      body.piece-style-ocean .piece,
+      body.piece-style-ocean .fly-piece {
         -webkit-text-stroke: 0;
         font-weight: 400;
         transform: scale(1.02);
@@ -791,16 +815,31 @@
       }
 
       body.piece-style-military .piece.white,
-      body.piece-style-military .fly-piece.white {
+      body.piece-style-military .fly-piece.white,
+      body.piece-style-fantasy .piece.white,
+      body.piece-style-fantasy .fly-piece.white,
+      body.piece-style-space .piece.white,
+      body.piece-style-space .fly-piece.white,
+      body.piece-style-ocean .piece.white,
+      body.piece-style-ocean .fly-piece.white {
         filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.35)) saturate(1.05);
       }
 
       body.piece-style-military .piece.black,
-      body.piece-style-military .fly-piece.black {
+      body.piece-style-military .fly-piece.black,
+      body.piece-style-fantasy .piece.black,
+      body.piece-style-fantasy .fly-piece.black,
+      body.piece-style-space .piece.black,
+      body.piece-style-space .fly-piece.black,
+      body.piece-style-ocean .piece.black,
+      body.piece-style-ocean .fly-piece.black {
         filter: brightness(0.62) contrast(1.15) drop-shadow(0 1px 1px rgba(0, 0, 0, 0.45));
       }
 
-      body.piece-style-military .square {
+      body.piece-style-military .square,
+      body.piece-style-fantasy .square,
+      body.piece-style-space .square,
+      body.piece-style-ocean .square {
         font-size: clamp(1.7rem, 7.5vw, 3.6rem);
       }
 
@@ -882,6 +921,21 @@
         --preview-dark: #2e5a3c;
       }
 
+      .style-preview.preview-fantasy {
+        --preview-light: #ede7f6;
+        --preview-dark: #5e35b1;
+      }
+
+      .style-preview.preview-space {
+        --preview-light: #e3f2fd;
+        --preview-dark: #1a237e;
+      }
+
+      .style-preview.preview-ocean {
+        --preview-light: #e0f7fa;
+        --preview-dark: #00695c;
+      }
+
       .style-preview .pq .picon {
         font-weight: 900;
         line-height: 1;
@@ -899,12 +953,18 @@
         paint-order: stroke fill;
       }
 
-      .style-preview.preview-military .picon {
+      .style-preview.preview-military .picon,
+      .style-preview.preview-fantasy .picon,
+      .style-preview.preview-space .picon,
+      .style-preview.preview-ocean .picon {
         font-weight: 400;
         -webkit-text-stroke: 0;
       }
 
-      .style-preview.preview-military .picon.black {
+      .style-preview.preview-military .picon.black,
+      .style-preview.preview-fantasy .picon.black,
+      .style-preview.preview-space .picon.black,
+      .style-preview.preview-ocean .picon.black {
         filter: brightness(0.62) contrast(1.15);
       }
 
@@ -1238,7 +1298,7 @@
     </style>
   </head>
   <body>
-    <p class="version" id="app-version">v1.5.1</p>
+    <p class="version" id="app-version">v1.5.2</p>
     
     <button type="button" class="account-btn" id="account-btn">аккаунт</button>
     <div class="account-modal" id="account-modal" hidden>
@@ -1310,9 +1370,9 @@
 
     <section id="screen-mode" class="screen" hidden aria-label="Режим игры">
       <div class="mode-actions">
-        <button type="button" class="btn btn-mode-lg" id="btn-mode-hotseat">Играть на одном экране</button>
-        <button type="button" class="btn btn-mode-lg bot" id="btn-mode-bot">Играть ботом</button>
+        <button type="button" class="btn btn-mode-lg bot" id="btn-mode-bot">Играть с ботом</button>
         <button type="button" class="btn btn-mode-lg net" id="btn-mode-network">Играть по сети</button>
+        <button type="button" class="btn btn-mode-lg" id="btn-mode-hotseat">Играть на одном экране</button>
         <button type="button" class="btn btn-tool btn-back-small" id="btn-mode-back">Назад</button>
       </div>
     </section>
@@ -1320,7 +1380,7 @@
     
     <section id="screen-network" class="screen" hidden aria-label="Игра по сети">
       <h1 style="margin:0 0 0.75rem;font-size:clamp(1.4rem,4vw,1.8rem)">По сети</h1>
-      <p class="net-hint">Перед созданием комнаты выбери время на ход: своё и соперника. Друг вводит тот же код на экране «По сети».</p>
+      <p class="net-hint">Создай комнату и отправь код другу — или введи код, если друг уже создал комнату. Перед стартом выбери время на свой ход и на ход соперника.</p>
       <div class="net-actions" style="margin-top:1rem">
         <div class="net-time-box" id="net-time-box">
           <div class="net-time-row">
@@ -1410,12 +1470,12 @@
     </section>
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.5/peerjs.min.js"></script>
-    <script src="accounts.js?v=1.5.1"></script>
-    <script src="chess.js?v=1.5.1"></script>
-    <script src="network.js?v=1.5.1"></script>
-    <script src="celebrate.js?v=1.5.1"></script>
-    <script src="bot.js?v=1.5.1"></script>
-    <script src="teacher.js?v=1.5.1"></script>
-    <script src="app.js?v=1.5.1"></script>
+    <script src="accounts.js?v=1.5.2"></script>
+    <script src="chess.js?v=1.5.2"></script>
+    <script src="network.js?v=1.5.2"></script>
+    <script src="celebrate.js?v=1.5.2"></script>
+    <script src="bot.js?v=1.5.2"></script>
+    <script src="teacher.js?v=1.5.2"></script>
+    <script src="app.js?v=1.5.2"></script>
   </body>
 </html>
