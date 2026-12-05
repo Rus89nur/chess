@@ -1201,37 +1201,19 @@
     showMode();
   });
   btnNetCreate.addEventListener("click", async () => {
-    btnNetCreate.disabled = true;
-    btnNetJoin.disabled = true;
     setNetStatus("Создаём комнату…", false);
     try {
       await network.createRoom();
     } catch (err) {
-      setNetStatus(
-        (err && err.message) ||
-          "Не получилось создать комнату. Нажмите ещё раз.",
-        true
-      );
-    } finally {
-      btnNetCreate.disabled = false;
-      btnNetJoin.disabled = false;
+      setNetStatus((err && err.message) || "Ошибка", true);
     }
   });
   btnNetJoin.addEventListener("click", async () => {
-    btnNetCreate.disabled = true;
-    btnNetJoin.disabled = true;
     setNetStatus("Подключаемся…", false);
     try {
       await network.joinRoom(netCodeInput.value);
     } catch (err) {
-      setNetStatus(
-        (err && err.message) ||
-          "Не получилось войти. Проверьте код и нажмите ещё раз.",
-        true
-      );
-    } finally {
-      btnNetCreate.disabled = false;
-      btnNetJoin.disabled = false;
+      setNetStatus((err && err.message) || "Ошибка", true);
     }
   });
   netCodeInput.addEventListener("keydown", (event) => {
