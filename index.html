@@ -835,10 +835,79 @@
         display: none !important;
       }
 
+
+      .style-panel {
+        width: min(48vw, 168px);
+      }
+
+      .style-preview {
+        margin-top: 0.55rem;
+        width: 100%;
+        aspect-ratio: 1;
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        grid-template-rows: repeat(4, 1fr);
+        border-radius: 8px;
+        overflow: hidden;
+        box-shadow: 0 0 0 1px color-mix(in srgb, white 12%, transparent);
+        pointer-events: none;
+      }
+
+      .style-preview .pq {
+        display: grid;
+        place-items: center;
+        font-size: clamp(0.85rem, 3.2vw, 1.15rem);
+        line-height: 1;
+      }
+
+      .style-preview .pq.light {
+        background: var(--preview-light, var(--light-sq));
+      }
+
+      .style-preview .pq.dark {
+        background: var(--preview-dark, var(--dark-sq));
+      }
+
+      .style-preview.preview-classic {
+        --preview-light: #e8edf5;
+        --preview-dark: #4a6fa5;
+      }
+
+      .style-preview.preview-military {
+        --preview-light: #c8e6c9;
+        --preview-dark: #2e5a3c;
+      }
+
+      .style-preview .pq .picon {
+        font-weight: 900;
+        line-height: 1;
+      }
+
+      .style-preview.preview-classic .picon.white {
+        color: #ffffff;
+        -webkit-text-stroke: 1px #111827;
+        paint-order: stroke fill;
+      }
+
+      .style-preview.preview-classic .picon.black {
+        color: #000000;
+        -webkit-text-stroke: 0.8px #f8fafc;
+        paint-order: stroke fill;
+      }
+
+      .style-preview.preview-military .picon {
+        font-weight: 400;
+        -webkit-text-stroke: 0;
+      }
+
+      .style-preview.preview-military .picon.black {
+        filter: brightness(0.62) contrast(1.15);
+      }
+
     </style>
   </head>
   <body>
-    <p class="version" id="app-version">v0.9.2</p>
+    <p class="version" id="app-version">v0.9.3</p>
     <button type="button" class="info-link" id="info-link">информация</button>
     <div class="info-popover" id="info-popover" hidden role="dialog" aria-label="Информация">
       Создатель: Шелудько Арсений
@@ -847,6 +916,7 @@
     <aside class="style-panel" id="style-panel" aria-label="Стиль фигур">
       <p class="style-panel-title">Стиль</p>
       <div class="style-options" id="style-options"></div>
+      <div class="style-preview" id="style-preview" aria-hidden="true"></div>
     </aside>
 
     <section id="screen-home" class="screen" aria-label="Стартовый экран">
@@ -899,9 +969,9 @@
       </aside>
     </section>
 
-    <script src="chess.js?v=0.9.2"></script>
-    <script src="bot.js?v=0.9.2"></script>
-    <script src="teacher.js?v=0.9.2"></script>
-    <script src="app.js?v=0.9.2"></script>
+    <script src="chess.js?v=0.9.3"></script>
+    <script src="bot.js?v=0.9.3"></script>
+    <script src="teacher.js?v=0.9.3"></script>
+    <script src="app.js?v=0.9.3"></script>
   </body>
 </html>

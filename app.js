@@ -53,6 +53,7 @@
   const styleOptions = document.getElementById("style-options");
   const stylePanel = document.getElementById("style-panel");
   const styleToggle = document.getElementById("style-toggle");
+  const stylePreview = document.getElementById("style-preview");
 
   let game = null;
   let selected = null;
@@ -65,10 +66,15 @@
   let vsBot = true;
   let mateEffect = null;
   let pieceStyle = "classic";
+  let previewStyle = null;
 
+
+  function activeStyleId() {
+    return previewStyle || pieceStyle;
+  }
 
   function currentGlyphs() {
-    return (STYLES[pieceStyle] || STYLES.classic).glyphs;
+    return (STYLES[activeStyleId()] || STYLES.classic).glyphs;
   }
 
   function glyphFor(piece) {
@@ -76,15 +82,74 @@
     return currentGlyphs()[piece.type] || "";
   }
 
+  function renderStylePreview(styleId) {
+    const id = styleId || activeStyleId();
+    const style = STYLES[id] || STYLES.classic;
+    const glyphs = style.glyphs;
+    // мини-поле 4x4: чёрные сверху, белые снизу
+    const rows = [
+      [
+        { t: "r", c: "b" },
+        { t: "n", c: "b" },
+        { t: "b", c: "b" },
+        { t: "q", c: "b" },
+      ],
+      [
+        { t: "p", c: "b" },
+        { t: "p", c: "b" },
+        { t: "k", c: "b" },
+        { t: "p", c: "b" },
+      ],
+      [
+        { t: "p", c: "w" },
+        { t: "k", c: "w" },
+        { t: "p", c: "w" },
+        { t: "p", c: "w" },
+      ],
+      [
+        { t: "q", c: "w" },
+        { t: "b", c: "w" },
+        { t: "n", c: "w" },
+        { t: "r", c: "w" },
+      ],
+    ];
+
+    stylePreview.className = "style-preview preview-" + id;
+    stylePreview.replaceChildren();
+    rows.forEach((row, r) => {
+      row.forEach((cell, c) => {
+        const sq = document.createElement("div");
+        sq.className = "pq " + ((r + c) % 2 === 0 ? "light" : "dark");
+        const icon = document.createElement("span");
+        icon.className = "picon " + (cell.c === "w" ? "white" : "black");
+        icon.textContent = glyphs[cell.t] || "";
+        sq.appendChild(icon);
+        stylePreview.appendChild(sq);
+      });
+    });
+  }
+
   function applyPieceStyle() {
-    document.body.classList.toggle("piece-style-military", pieceStyle === "military");
-    document.body.classList.toggle("piece-style-classic", pieceStyle === "classic");
+    const id = activeStyleId();
+    document.body.classList.toggle("piece-style-military", id === "military");
+    document.body.classList.toggle("piece-style-classic", id === "classic");
     styleOptions.querySelectorAll(".style-btn").forEach((btn) => {
       const on = btn.dataset.style === pieceStyle;
       btn.classList.toggle("is-on", on);
       btn.setAttribute("aria-pressed", on ? "true" : "false");
     });
+    renderStylePreview(id);
     if (game) renderBoard();
+  }
+
+  function setStylePreview(id) {
+    previewStyle = id;
+    applyPieceStyle();
+  }
+
+  function clearStylePreview() {
+    previewStyle = null;
+    applyPieceStyle();
   }
 
   function savePieceStyle(id) {
@@ -123,6 +188,10 @@
       btn.dataset.style = style.id;
       btn.textContent = style.title;
       btn.addEventListener("click", () => savePieceStyle(style.id));
+      btn.addEventListener("mouseenter", () => setStylePreview(style.id));
+      btn.addEventListener("mouseleave", clearStylePreview);
+      btn.addEventListener("focus", () => setStylePreview(style.id));
+      btn.addEventListener("blur", clearStylePreview);
       styleOptions.appendChild(btn);
     });
     applyPieceStyle();
