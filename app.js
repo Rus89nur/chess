@@ -38,7 +38,7 @@
 
   function loadDifficulty() {
     const raw = Number(localStorage.getItem(LEVEL_KEY));
-    if (raw >= 1 && raw <= 7) difficulty = raw;
+    if (raw >= 1 && raw <= 8) difficulty = raw;
   }
 
   function saveDifficulty(level) {
@@ -53,13 +53,18 @@
   }
 
   function syncLevelUI() {
-    levelName.textContent = levelTitle(difficulty);
+    const title = levelTitle(difficulty);
+    levelName.textContent = title;
+    levelName.classList.toggle("is-magnus", difficulty === 8);
     levelGrid.querySelectorAll(".level-btn").forEach((btn) => {
       const on = Number(btn.dataset.level) === difficulty;
       btn.classList.toggle("is-on", on);
       btn.setAttribute("aria-pressed", on ? "true" : "false");
     });
-    if (levelSelect) levelSelect.value = String(difficulty);
+    if (levelSelect) {
+      levelSelect.value = String(difficulty);
+      levelSelect.classList.toggle("is-magnus", difficulty === 8);
+    }
   }
 
   function buildLevelUI() {
@@ -68,9 +73,9 @@
     ChessBot.LEVELS.forEach((level) => {
       const btn = document.createElement("button");
       btn.type = "button";
-      btn.className = "level-btn";
+      btn.className = "level-btn" + (level.accent === "magnus" ? " level-btn-magnus" : "");
       btn.dataset.level = String(level.id);
-      btn.textContent = String(level.id);
+      btn.textContent = level.id === 8 ? "M" : String(level.id);
       btn.title = level.title;
       btn.addEventListener("click", () => saveDifficulty(level.id));
       levelGrid.appendChild(btn);
@@ -78,6 +83,7 @@
       const opt = document.createElement("option");
       opt.value = String(level.id);
       opt.textContent = level.title;
+      if (level.accent === "magnus") opt.className = "opt-magnus";
       levelSelect.appendChild(opt);
     });
     levelSelect.addEventListener("change", () => {
@@ -127,9 +133,11 @@
       return state.turn === "w" ? "Мат. Победил бот" : "Мат. Вы победили!";
     }
     if (state.status === "stalemate") return "Пат — ничья";
-    if (busy || state.turn === "b") return "Ход бота…";
+    if (busy || state.turn === "b") {
+      return difficulty === 8 ? "Магнус считает…" : "Ход бота…";
+    }
     if (state.status === "check") return "Шах! Ваш ход";
-    return "Ваш ход · ур. " + difficulty;
+    return difficulty === 8 ? "Ваш ход · Магнус" : "Ваш ход · ур. " + difficulty;
   }
 
   function setTeacherComment(review) {
@@ -300,7 +308,7 @@
     busy = true;
     renderBoard();
 
-    const thinkMs = 220 + difficulty * 70;
+    const thinkMs = difficulty === 8 ? 900 : 220 + difficulty * 70;
     botTimer = setTimeout(async () => {
       botTimer = null;
       const now = game.getState();

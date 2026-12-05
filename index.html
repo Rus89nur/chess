@@ -333,7 +333,7 @@
 
       .level-grid {
         display: grid;
-        grid-template-columns: repeat(7, 1fr);
+        grid-template-columns: repeat(8, 1fr);
         gap: 0.35rem;
       }
 
@@ -385,15 +385,44 @@
         font-size: 0.9rem;
       }
 
+      .board-meta select.is-magnus {
+        color: #ef4444;
+        border-color: color-mix(in srgb, #ef4444 55%, transparent);
+        font-weight: 700;
+      }
+
       .teacher-grade.terrible {
         background: color-mix(in srgb, #ef4444 35%, transparent);
         color: #fecaca;
       }
 
+
+      .level-btn-magnus {
+        color: #ef4444;
+        border-color: color-mix(in srgb, #ef4444 55%, transparent);
+        font-weight: 800;
+      }
+
+      .level-btn-magnus.is-on {
+        background: color-mix(in srgb, #ef4444 28%, transparent);
+        border-color: #ef4444;
+        color: #fecaca;
+      }
+
+      .level-name.is-magnus {
+        color: #ef4444;
+        font-weight: 800;
+      }
+
+      #level-select option.opt-magnus,
+      #level-select:has(option[value="8"]:checked) {
+        color: inherit;
+      }
+
     </style>
   </head>
   <body>
-    <p class="version" id="app-version">v0.5.0</p>
+    <p class="version" id="app-version">v0.6.0</p>
 
         <section id="screen-home" class="screen" aria-label="Стартовый экран">
       <div class="mark" aria-hidden="true">♟</div>
@@ -432,9 +461,9 @@
       </aside>
     </section>
 
-    <script src="chess.js?v=0.5.0"></script>
-    <script src="bot.js?v=0.5.0"></script>
-    <script src="teacher.js?v=0.5.0"></script>
-    <script src="app.js?v=0.5.0"></script>
+    <script src="chess.js?v=0.6.0"></script>
+    <script src="bot.js?v=0.6.0"></script>
+    <script src="teacher.js?v=0.6.0"></script>
+    <script src="app.js?v=0.6.0"></script>
   </body>
 </html>

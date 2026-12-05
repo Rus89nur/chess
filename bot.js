@@ -4,13 +4,23 @@
   const VALUE = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
 
   const LEVELS = [
-    { id: 1, title: "1 · Новичок", blunderChance: 0.85, depth: 0, noise: 12, candidates: 99 },
-    { id: 2, title: "2 · Очень легко", blunderChance: 0.55, depth: 0, noise: 8, candidates: 8 },
-    { id: 3, title: "3 · Легко", blunderChance: 0.3, depth: 0, noise: 4, candidates: 5 },
-    { id: 4, title: "4 · Нормально", blunderChance: 0.12, depth: 1, noise: 2, candidates: 6 },
-    { id: 5, title: "5 · Сложнее", blunderChance: 0.05, depth: 1, noise: 0.8, candidates: 8 },
-    { id: 6, title: "6 · Трудно", blunderChance: 0.02, depth: 2, noise: 0.25, candidates: 8 },
-    { id: 7, title: "7 · Мастер", blunderChance: 0, depth: 2, noise: 0, candidates: 10 },
+    { id: 1, title: "1 · Новичок", blunderChance: 0.85, depth: 0, noise: 12, candidates: 99, accent: null },
+    { id: 2, title: "2 · Очень легко", blunderChance: 0.55, depth: 0, noise: 8, candidates: 8, accent: null },
+    { id: 3, title: "3 · Легко", blunderChance: 0.3, depth: 0, noise: 4, candidates: 5, accent: null },
+    { id: 4, title: "4 · Нормально", blunderChance: 0.12, depth: 1, noise: 2, candidates: 6, accent: null },
+    { id: 5, title: "5 · Сложнее", blunderChance: 0.05, depth: 1, noise: 0.8, candidates: 8, accent: null },
+    { id: 6, title: "6 · Трудно", blunderChance: 0.02, depth: 2, noise: 0.25, candidates: 8, accent: null },
+    { id: 7, title: "7 · Мастер", blunderChance: 0, depth: 2, noise: 0, candidates: 10, accent: null },
+    {
+      id: 8,
+      title: "8 · Магнус",
+      blunderChance: 0,
+      depth: 5,
+      noise: 0,
+      candidates: 8,
+      accent: "magnus",
+      branch: 5,
+    },
   ];
 
   function materialBalance(board) {
@@ -28,6 +38,42 @@
 
   function centerScore(r, c) {
     return 3.5 - Math.abs(r - 3.5) + (3.5 - Math.abs(c - 3.5));
+  }
+
+  function mobilityBonus(game, color) {
+    let n = 0;
+    const { board } = game.getState();
+    for (let r = 0; r < 8; r++) {
+      for (let c = 0; c < 8; c++) {
+        const p = board[r][c];
+        if (p && p.color === color) n += game.movesFrom(r, c).length;
+      }
+    }
+    return n;
+  }
+
+  function evaluateForBlack(game) {
+    const state = game.getState();
+    if (state.status === "checkmate") {
+      return state.turn === "b" ? -20000 : 20000;
+    }
+    if (state.status === "stalemate") return 0;
+
+    let score = -materialBalance(state.board) * 100;
+    score += (mobilityBonus(game, "b") - mobilityBonus(game, "w")) * 2;
+
+    for (let r = 0; r < 8; r++) {
+      for (let c = 0; c < 8; c++) {
+        const p = state.board[r][c];
+        if (!p) continue;
+        const center = centerScore(r, c);
+        score += p.color === "b" ? center : -center;
+      }
+    }
+    if (state.status === "check") {
+      score += state.turn === "w" ? 35 : -35;
+    }
+    return score;
   }
 
   function staticMoveScore(board, move) {
@@ -53,28 +99,38 @@
     return list;
   }
 
-  function search(game, depth, maximizingBlack) {
+  function orderedMoves(game, color, branchLimit) {
+    const board = game.getState().board;
+    const moves = listMoves(game, color)
+      .map((move) => ({ move, score: staticMoveScore(board, move) }))
+      .sort((a, b) => b.score - a.score)
+      .map((x) => x.move);
+    if (branchLimit && moves.length > branchLimit) {
+      return moves.slice(0, branchLimit);
+    }
+    return moves;
+  }
+
+  function alphabeta(game, depth, alpha, beta, maximizingBlack, branch) {
     const state = game.getState();
-    if (state.status === "checkmate") {
-      // чьей очереди нет ходов — тот проиграл
-      return state.turn === "b" ? -10000 : 10000;
-    }
-    if (state.status === "stalemate") return 0;
-    if (depth <= 0) {
-      // оценка для чёрных
-      return -materialBalance(state.board) * 10;
+    if (state.status === "checkmate" || state.status === "stalemate" || depth <= 0) {
+      return evaluateForBlack(game);
     }
 
-    const moves = listMoves(game, state.turn);
-    if (!moves.length) return 0;
+    const moves = orderedMoves(game, state.turn, branch);
+    if (!moves.length) return evaluateForBlack(game);
 
-    if ((state.turn === "b") === maximizingBlack) {
+    const maximize = state.turn === "b";
+
+    if (maximize) {
       let best = -Infinity;
       for (const move of moves) {
         game.move(move.from, move.to, "q");
-        const val = search(game, depth - 1, maximizingBlack);
+        const val = alphabeta(game, depth - 1, alpha, beta, maximizingBlack, branch);
         game.undo();
         if (val > best) best = val;
+        if (val > alpha) alpha = val;
+        if (beta <= alpha) break;
       }
       return best;
     }
@@ -82,22 +138,36 @@
     let best = Infinity;
     for (const move of moves) {
       game.move(move.from, move.to, "q");
-      const val = search(game, depth - 1, maximizingBlack);
+      const val = alphabeta(game, depth - 1, alpha, beta, maximizingBlack, branch);
       game.undo();
       if (val < best) best = val;
+      if (val < beta) beta = val;
+      if (beta <= alpha) break;
     }
     return best;
   }
 
-  function deepScore(game, move, depth) {
-    const before = game.getState();
-    let score = staticMoveScore(before.board, move);
+  function deepScore(game, move, depth, branch) {
     game.move(move.from, move.to, "q");
     const after = game.getState();
-    if (after.status === "checkmate") score += 1000;
-    else if (after.status === "check") score += 4;
-    score += -materialBalance(after.board) * 9;
-    if (depth > 0) score += search(game, depth, true) * 0.4;
+    let score;
+    if (after.status === "checkmate") {
+      // мат нашим ходом — лучший результат для чёрных, если ходили чёрные
+      score = after.turn === "w" ? 100000 : -100000;
+    } else if (depth <= 1) {
+      score = evaluateForBlack(game);
+    } else {
+      // ход уже сделан = 1-й шаг; дальше ещё depth-1
+      const limit = branch || (depth >= 5 ? 4 : depth >= 3 ? 5 : 8);
+      score = alphabeta(
+        game,
+        depth - 1,
+        -Infinity,
+        Infinity,
+        true,
+        limit
+      );
+    }
     game.undo();
     return score;
   }
@@ -132,7 +202,7 @@
       .map((item) => ({
         move: item.move,
         score:
-          deepScore(game, item.move, level.depth) +
+          deepScore(game, item.move, level.depth, level.branch) +
           (Math.random() * 2 - 1) * level.noise,
       }))
       .sort((a, b) => b.score - a.score);
