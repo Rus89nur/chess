@@ -252,16 +252,12 @@
     try {
       const result = await ChessAccounts.startRegistration(regEmail.value);
       showRegStep("code");
-      if (result.demo && result.demoCode) {
-        regCodeNote.textContent =
-          "Код отправлен. Пока почта в demo-режиме, ваш код: " +
-          result.demoCode +
-          ". Введите его ниже.";
-      } else {
-        regCodeNote.textContent =
-          "Мы отправили код на " + result.email + ". Введите его ниже.";
-      }
+      regCodeNote.textContent =
+        "Код отправлен только на почту " +
+        result.email +
+        ". Откройте письмо и введите код здесь. Нигде на сайте код не показывается.";
       accountNote.textContent = "Шаг 2: введите код из письма";
+      if (regCode) regCode.value = "";
     } catch (err) {
       regError.textContent = err.message || "Не удалось отправить код";
     } finally {

@@ -88,15 +88,12 @@
   async function sendCodeEmail(email, code) {
     const cfg = emailConfig();
     if (!emailConfigured()) {
-      if (cfg.demoMode) {
-        return { demo: true, code };
-      }
       throw new Error(
-        "Почта ещё не настроена. Заполните email-config.js (EmailJS)."
+        "Почта не настроена. Откройте email-config.js и вставьте ключи EmailJS (инструкция в файле)."
       );
     }
     if (typeof emailjs === "undefined") {
-      throw new Error("Библиотека EmailJS не загрузилась");
+      throw new Error("Библиотека EmailJS не загрузилась. Проверьте интернет.");
     }
     emailjs.init({ publicKey: cfg.publicKey });
     await emailjs.send(cfg.serviceId, cfg.templateId, {
@@ -105,7 +102,6 @@
       code: code,
       site: "Шахматы — Проект Арсений",
     });
-    return { demo: Boolean(cfg.demoMode), code: cfg.demoMode ? code : null };
   }
 
   async function startRegistration(email) {
@@ -117,23 +113,31 @@
     if (all[normalized]) {
       throw new Error("Такой аккаунт уже есть — войдите");
     }
+    if (!emailConfigured()) {
+      throw new Error(
+        "Почта не настроена. Откройте email-config.js и вставьте ключи EmailJS (инструкция в файле)."
+      );
+    }
+
     const code = makeCode();
     const salt = crypto.getRandomValues(new Uint32Array(2)).join("-");
     const codeHash = await hashPassword(code, salt);
-    const pending = {
-      email: normalized,
-      salt,
-      codeHash,
-      expiresAt: Date.now() + 15 * 60 * 1000,
-      verified: false,
-    };
-    sessionStorage.setItem(PENDING_KEY, JSON.stringify(pending));
-    const sent = await sendCodeEmail(normalized, code);
-    return {
-      email: normalized,
-      demo: Boolean(sent.demo),
-      demoCode: sent.demo ? code : null,
-    };
+
+    // Сначала отправляем письмо. Код на экран не возвращаем и не сохраняем открытым текстом.
+    await sendCodeEmail(normalized, code);
+
+    sessionStorage.setItem(
+      PENDING_KEY,
+      JSON.stringify({
+        email: normalized,
+        salt,
+        codeHash,
+        expiresAt: Date.now() + 15 * 60 * 1000,
+        verified: false,
+      })
+    );
+
+    return { email: normalized };
   }
 
   function getPending() {

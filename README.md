@@ -27,8 +27,13 @@ python3 -m http.server 8080 --bind 127.0.0.1
 
 ## Почта для регистрации (EmailJS)
 
-1. Зарегистрируйтесь на [emailjs.com](https://www.emailjs.com/).
-2. Подключите почтовый сервис и создайте шаблон с полями `{{to_email}}`, `{{code}}`, `{{site}}`.
-   В поле **To** шаблона укажите `{{to_email}}`.
-3. Пропишите ключи в `email-config.js` и поставьте `demoMode: false`.
-4. Пока ключи пустые и `demoMode: true`, код показывается на экране (для проверки без почты).
+Код подтверждения уходит **только на почту** и нигде на сайте не показывается.
+
+1. Зарегистрируйтесь на [emailjs.com](https://www.emailjs.com/) (бесплатно).
+2. Add New Service → подключите Gmail (или другую почту).
+3. Email Templates → Create New Template:
+   - Subject: `Код регистрации — Шахматы`
+   - Content: `Ваш код: {{code}}`
+   - To Email: `{{to_email}}`
+4. Account → General → скопируйте Public Key.
+5. Впишите `publicKey`, `serviceId`, `templateId` в `email-config.js` и залейте на GitHub.
