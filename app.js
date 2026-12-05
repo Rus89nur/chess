@@ -69,6 +69,20 @@
   const stylePanel = document.getElementById("style-panel");
   const styleToggle = document.getElementById("style-toggle");
   const stylePreview = document.getElementById("style-preview");
+  const accountBtn = document.getElementById("account-btn");
+  const accountModal = document.getElementById("account-modal");
+  const accountNote = document.getElementById("account-note");
+  const accountGuestView = document.getElementById("account-guest-view");
+  const accountUserView = document.getElementById("account-user-view");
+  const accountEmail = document.getElementById("account-email");
+  const accountPassword = document.getElementById("account-password");
+  const accountError = document.getElementById("account-error");
+  const accountStats = document.getElementById("account-stats");
+  const accountLogin = document.getElementById("account-login");
+  const accountRegister = document.getElementById("account-register");
+  const accountCancel = document.getElementById("account-cancel");
+  const accountLogout = document.getElementById("account-logout");
+  const accountCancelUser = document.getElementById("account-cancel-user");
 
   let game = null;
   let selected = null;
@@ -91,6 +105,150 @@
   let mateEffect = null;
   let pieceStyle = "classic";
   let previewStyle = null;
+
+
+
+  function refreshAccountButton() {
+    const user = ChessAccounts.currentUser();
+    if (!user) {
+      accountBtn.textContent = "аккаунт";
+      accountBtn.title = "Войти по почте";
+      return;
+    }
+    accountBtn.textContent = user.email;
+    accountBtn.title = "Прогресс: " + (user.progress.wins || 0) + " побед";
+  }
+
+  function renderAccountModal() {
+    const user = ChessAccounts.currentUser();
+    accountError.textContent = "";
+    if (!user) {
+      accountGuestView.hidden = false;
+      accountUserView.hidden = true;
+      accountNote.textContent =
+        "Войдите по почте, чтобы сохранять прогресс на этом устройстве.";
+      return;
+    }
+    accountGuestView.hidden = true;
+    accountUserView.hidden = false;
+    accountNote.textContent = "Вы вошли как " + user.email;
+    const p = user.progress;
+    accountStats.innerHTML =
+      "<div>Победы: <b>" +
+      (p.wins || 0) +
+      "</b></div><div>Поражения: <b>" +
+      (p.losses || 0) +
+      "</b></div><div>Ничьи: <b>" +
+      (p.draws || 0) +
+      "</b></div>";
+  }
+
+  function openAccountModal() {
+    renderAccountModal();
+    accountModal.hidden = false;
+  }
+
+  function closeAccountModal() {
+    accountModal.hidden = true;
+    accountError.textContent = "";
+    if (accountPassword) accountPassword.value = "";
+  }
+
+  function applyAccountProgress(user) {
+    if (!user || !user.progress) return;
+    if (user.progress.pieceStyle && STYLES[user.progress.pieceStyle]) {
+      pieceStyle = user.progress.pieceStyle;
+      localStorage.setItem(STYLE_KEY, pieceStyle);
+    }
+    if (
+      typeof user.progress.difficulty === "number" &&
+      user.progress.difficulty >= 1 &&
+      user.progress.difficulty <= 8
+    ) {
+      difficulty = user.progress.difficulty;
+      localStorage.setItem(LEVEL_KEY, String(difficulty));
+    }
+    applyPieceStyle();
+    syncLevelUI();
+  }
+
+  async function handleAccountLogin() {
+    try {
+      const user = await ChessAccounts.login(
+        accountEmail.value,
+        accountPassword.value
+      );
+      applyAccountProgress(user);
+      refreshAccountButton();
+      renderAccountModal();
+    } catch (err) {
+      accountError.textContent = err.message || "Ошибка входа";
+    }
+  }
+
+  async function handleAccountRegister() {
+    try {
+      const user = await ChessAccounts.register(
+        accountEmail.value,
+        accountPassword.value
+      );
+      ChessAccounts.updateProgress({
+        pieceStyle,
+        difficulty,
+      });
+      refreshAccountButton();
+      renderAccountModal();
+    } catch (err) {
+      accountError.textContent = err.message || "Ошибка регистрации";
+    }
+  }
+
+  function handleAccountLogout() {
+    ChessAccounts.logout();
+    refreshAccountButton();
+    renderAccountModal();
+  }
+
+  function didPlayerWin(loserColor) {
+    if (playMode === "bot") return loserColor === "b";
+    if (playMode === "network") return Boolean(myColor) && loserColor !== myColor;
+    if (playMode === "hotseat") return true;
+    return false;
+  }
+
+  function didPlayerLose(loserColor) {
+    if (playMode === "bot") return loserColor === "w";
+    if (playMode === "network") return Boolean(myColor) && loserColor === myColor;
+    return false;
+  }
+
+  async function handleGameEnd(kind, loserColor) {
+    if (kind === "draw") {
+      ChessAccounts.recordDraw();
+      refreshAccountButton();
+      return;
+    }
+    let won = false;
+    let lost = false;
+    if (kind === "win") won = true;
+    else if (kind === "loss") lost = true;
+    else {
+      won = didPlayerWin(loserColor);
+      lost = didPlayerLose(loserColor);
+    }
+    if (won) {
+      const result = ChessAccounts.recordWin();
+      refreshAccountButton();
+      if (result && result.firstWin) {
+        await ChessCelebrate.showFirstWinCelebration();
+      }
+      return;
+    }
+    if (lost) {
+      ChessAccounts.recordLoss();
+      refreshAccountButton();
+    }
+  }
 
 
   function activeStyleId() {
@@ -181,6 +339,9 @@
     pieceStyle = id;
     localStorage.setItem(STYLE_KEY, id);
     applyPieceStyle();
+    if (ChessAccounts.currentUser()) {
+      ChessAccounts.updateProgress({ pieceStyle: id });
+    }
   }
 
   function loadPieceStyle() {
@@ -234,6 +395,9 @@
     difficulty = level;
     localStorage.setItem(LEVEL_KEY, String(level));
     syncLevelUI();
+    if (ChessAccounts.currentUser()) {
+      ChessAccounts.updateProgress({ difficulty: level });
+    }
   }
 
   function levelTitle(id) {
@@ -381,15 +545,16 @@
       ? "Время вышло. Поражение"
       : "У соперника вышло время. Победа!";
     updateClockUI();
-    // король проигравшего падает
-    animateCheckmateDefeat(loserColor).finally(() => {
-      busy = false;
-      renderBoard();
-      statusEl.textContent = iLost
-        ? "Время вышло. Поражение"
-        : "У соперника вышло время. Победа!";
-      updateClockUI();
-    });
+    animateCheckmateDefeat(loserColor)
+      .then(() => handleGameEnd(iLost ? "loss" : "win", loserColor))
+      .finally(() => {
+        busy = false;
+        renderBoard();
+        statusEl.textContent = iLost
+          ? "Время вышло. Поражение"
+          : "У соперника вышло время. Победа!";
+        updateClockUI();
+      });
   }
 
   function setNetStatus(text, isError) {
@@ -758,6 +923,10 @@
       stopClock();
       const loser = game.getState().turn;
       await animateCheckmateDefeat(loser);
+      await handleGameEnd("mate", loser);
+    } else if (result.status === "stalemate") {
+      stopClock();
+      await handleGameEnd("draw");
     } else if (playMode === "network" && !gameOverByTime) {
       armClockForTurn();
     }
@@ -938,9 +1107,12 @@
 
   loadDifficulty();
   loadPieceStyle();
+  const sessionUser = ChessAccounts.currentUser();
+  if (sessionUser) applyAccountProgress(sessionUser);
   buildLevelUI();
   buildStyleUI();
   loadStylePanelOpen();
+  refreshAccountButton();
 
   setupNetworkHandlers();
 
@@ -996,6 +1168,16 @@
   styleToggle.addEventListener("click", () => {
     const open = stylePanel.classList.contains("is-collapsed");
     setStylePanelOpen(open);
+  });
+
+  accountBtn.addEventListener("click", openAccountModal);
+  accountCancel.addEventListener("click", closeAccountModal);
+  accountCancelUser.addEventListener("click", closeAccountModal);
+  accountLogin.addEventListener("click", handleAccountLogin);
+  accountRegister.addEventListener("click", handleAccountRegister);
+  accountLogout.addEventListener("click", handleAccountLogout);
+  accountModal.addEventListener("click", (event) => {
+    if (event.target === accountModal) closeAccountModal();
   });
 
   infoLink.addEventListener("click", toggleInfo);

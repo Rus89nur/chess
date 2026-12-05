@@ -719,7 +719,8 @@
 
       .style-panel {
         position: fixed;
-        top: 48px;
+        top: auto;
+        bottom: 52px;
         right: 14px;
         z-index: 20;
         width: min(42vw, 148px);
@@ -806,7 +807,8 @@
 
       .style-toggle {
         position: fixed;
-        top: 48px;
+        top: auto;
+        bottom: 14px;
         right: 14px;
         z-index: 22;
         appearance: none;
@@ -828,7 +830,9 @@
       }
 
       .style-panel {
-        top: 84px;
+        top: auto;
+        bottom: 52px;
+        right: 14px;
       }
 
       .style-panel.is-collapsed {
@@ -1065,10 +1069,197 @@
         color: #fca5a5;
       }
 
+
+      .account-btn {
+        position: fixed;
+        top: 12px;
+        right: 110px;
+        z-index: 20;
+        appearance: none;
+        border: 1px solid color-mix(in srgb, white 14%, transparent);
+        background: color-mix(in srgb, var(--panel) 92%, transparent);
+        color: var(--muted);
+        border-radius: 999px;
+        padding: 0.35rem 0.75rem;
+        font: inherit;
+        font-size: 0.72rem;
+        font-weight: 700;
+        cursor: pointer;
+        max-width: min(42vw, 180px);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .account-btn:hover {
+        color: #e2e8f0;
+      }
+
+      .account-modal {
+        position: fixed;
+        inset: 0;
+        z-index: 60;
+        display: grid;
+        place-items: center;
+        padding: 1rem;
+        background: rgba(2, 6, 23, 0.72);
+      }
+
+      .account-modal[hidden] {
+        display: none !important;
+      }
+
+      .account-card {
+        width: min(92vw, 380px);
+        padding: 1.35rem 1.25rem;
+        border-radius: 16px;
+        background: color-mix(in srgb, var(--panel) 96%, transparent);
+        border: 1px solid color-mix(in srgb, white 14%, transparent);
+        box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+      }
+
+      .account-card h2 {
+        margin: 0 0 0.35rem;
+        font-size: 1.25rem;
+      }
+
+      .account-note {
+        margin: 0 0 1rem;
+        color: var(--muted);
+        font-size: 0.88rem;
+        line-height: 1.4;
+      }
+
+      .account-field {
+        display: grid;
+        gap: 0.3rem;
+        margin-bottom: 0.7rem;
+        text-align: left;
+      }
+
+      .account-field label {
+        font-size: 0.82rem;
+        color: var(--muted);
+        font-weight: 650;
+      }
+
+      .account-field input {
+        border-radius: 10px;
+        border: 1px solid color-mix(in srgb, white 14%, transparent);
+        background: color-mix(in srgb, white 8%, transparent);
+        color: var(--ink);
+        font: inherit;
+        padding: 0.65rem 0.75rem;
+      }
+
+      .account-error {
+        min-height: 1.2em;
+        margin: 0 0 0.7rem;
+        color: #fca5a5;
+        font-size: 0.88rem;
+      }
+
+      .account-actions {
+        display: grid;
+        gap: 0.5rem;
+      }
+
+      .account-stats {
+        margin: 0 0 0.9rem;
+        padding: 0.7rem 0.8rem;
+        border-radius: 12px;
+        background: color-mix(in srgb, white 6%, transparent);
+        color: #cbd5e1;
+        font-size: 0.92rem;
+        line-height: 1.45;
+      }
+
+      .win-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 80;
+        display: grid;
+        place-items: center;
+        align-content: center;
+        gap: 1.25rem;
+        padding: 1.5rem;
+        background: rgba(2, 8, 23, 0.82);
+      }
+
+      .win-fireworks {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
+      }
+
+      .win-banner {
+        position: relative;
+        z-index: 1;
+        margin: 0;
+        max-width: 16ch;
+        text-align: center;
+        font-size: clamp(1.8rem, 7vw, 3.4rem);
+        font-weight: 800;
+        line-height: 1.15;
+        color: #f8fafc;
+        text-shadow: 0 8px 30px rgba(0, 0, 0, 0.55);
+        animation: win-pop 0.55s ease-out;
+      }
+
+      .win-close {
+        position: relative;
+        z-index: 1;
+      }
+
+      @keyframes win-pop {
+        from {
+          transform: scale(0.82);
+          opacity: 0;
+        }
+        to {
+          transform: scale(1);
+          opacity: 1;
+        }
+      }
+
     </style>
   </head>
   <body>
-    <p class="version" id="app-version">v1.1.0</p>
+    <p class="version" id="app-version">v1.2.0</p>
+    
+    <button type="button" class="account-btn" id="account-btn">аккаунт</button>
+    <div class="account-modal" id="account-modal" hidden>
+      <div class="account-card" role="dialog" aria-labelledby="account-title">
+        <h2 id="account-title">Аккаунт</h2>
+        <p class="account-note" id="account-note">Войдите по почте, чтобы сохранять прогресс на этом устройстве.</p>
+        <div id="account-guest-view">
+          <div class="account-field">
+            <label for="account-email">Почта</label>
+            <input id="account-email" type="email" autocomplete="username" placeholder="you@mail.com" />
+          </div>
+          <div class="account-field">
+            <label for="account-password">Пароль</label>
+            <input id="account-password" type="password" autocomplete="current-password" placeholder="••••" />
+          </div>
+          <p class="account-error" id="account-error"></p>
+          <div class="account-actions">
+            <button type="button" class="btn btn-play" id="account-login">Войти</button>
+            <button type="button" class="btn btn-tool" id="account-register">Создать аккаунт</button>
+            <button type="button" class="btn btn-tool" id="account-cancel">Закрыть</button>
+          </div>
+        </div>
+        <div id="account-user-view" hidden>
+          <div class="account-stats" id="account-stats"></div>
+          <div class="account-actions">
+            <button type="button" class="btn btn-tool" id="account-logout">Выйти</button>
+            <button type="button" class="btn btn-tool" id="account-cancel-user">Закрыть</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <button type="button" class="info-link" id="info-link">информация</button>
     <div class="info-popover" id="info-popover" hidden role="dialog" aria-label="Информация">
       Создатель: Шелудько Арсений
@@ -1186,10 +1377,12 @@
     </section>
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.5/peerjs.min.js"></script>
-    <script src="chess.js?v=1.1.0"></script>
-    <script src="network.js?v=1.1.0"></script>
-    <script src="bot.js?v=1.1.0"></script>
-    <script src="teacher.js?v=1.1.0"></script>
-    <script src="app.js?v=1.1.0"></script>
+    <script src="chess.js?v=1.2.0"></script>
+    <script src="network.js?v=1.2.0"></script>
+    <script src="accounts.js?v=1.2.0"></script>
+    <script src="celebrate.js?v=1.2.0"></script>
+    <script src="bot.js?v=1.2.0"></script>
+    <script src="teacher.js?v=1.2.0"></script>
+    <script src="app.js?v=1.2.0"></script>
   </body>
 </html>
