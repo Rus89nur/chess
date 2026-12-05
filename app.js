@@ -181,13 +181,6 @@
   const netCodeInput = document.getElementById("net-code-input");
   const netCodeDisplay = document.getElementById("net-code-display");
   const netStatus = document.getElementById("net-status");
-  const netTimeMine = document.getElementById("net-time-mine");
-  const netTimeOpp = document.getElementById("net-time-opp");
-  const clocksEl = document.getElementById("clocks");
-  const clockWhite = document.getElementById("clock-white");
-  const clockBlack = document.getElementById("clock-black");
-  const clockWhiteTime = document.getElementById("clock-white-time");
-  const clockBlackTime = document.getElementById("clock-black-time");
   const btnDiffStart = document.getElementById("btn-diff-start");
   const btnDiffBack = document.getElementById("btn-diff-back");
   const teacherPanel = document.getElementById("teacher-panel");
@@ -240,11 +233,6 @@
   let myColor = null; // w | b | null
   let network = ChessNetwork.createNetwork();
   let applyingNetworkMove = false;
-  let clockTimer = null;
-  let clockEndsAt = 0;
-  let perMove = { w: 60, b: 60 };
-  let remaining = { w: 60, b: 60 };
-  let gameOverByTime = false;
   let mateEffect = null;
   let pieceStyle = "classic";
   let previewStyle = null;
@@ -681,105 +669,14 @@
   }
 
 
-  function formatClock(sec) {
-    const s = Math.max(0, Math.ceil(sec));
-    const m = Math.floor(s / 60);
-    const r = s % 60;
-    return m + ":" + String(r).padStart(2, "0");
-  }
-
-  function stopClock() {
-    if (clockTimer) {
-      clearInterval(clockTimer);
-      clockTimer = null;
-    }
-  }
-
-  function updateClockUI() {
-    if (!clocksEl) return;
-    const state = game ? game.getState() : null;
-    const turn = state ? state.turn : "w";
-    clockWhiteTime.textContent = formatClock(remaining.w);
-    clockBlackTime.textContent = formatClock(remaining.b);
-    clockWhite.classList.toggle("is-active", turn === "w" && playMode === "network" && !gameOverByTime);
-    clockBlack.classList.toggle("is-active", turn === "b" && playMode === "network" && !gameOverByTime);
-    clockWhite.classList.toggle("is-mine", myColor === "w");
-    clockBlack.classList.toggle("is-mine", myColor === "b");
-    clockWhite.classList.toggle("is-low", remaining.w <= 10);
-    clockBlack.classList.toggle("is-low", remaining.b <= 10);
-  }
-
-  function armClockForTurn() {
-    stopClock();
-    if (playMode !== "network" || !game || gameOverByTime) {
-      if (clocksEl) clocksEl.hidden = true;
-      return;
-    }
-    const state = game.getState();
-    if (state.status === "checkmate" || state.status === "stalemate") {
-      if (clocksEl) clocksEl.hidden = false;
-      updateClockUI();
-      return;
-    }
-    clocksEl.hidden = false;
-    const turn = state.turn;
-    remaining[turn] = perMove[turn];
-    clockEndsAt = Date.now() + remaining[turn] * 1000;
-    updateClockUI();
-
-    clockTimer = setInterval(() => {
-      const left = (clockEndsAt - Date.now()) / 1000;
-      remaining[turn] = Math.max(0, left);
-      updateClockUI();
-      if (left > 0) return;
-      stopClock();
-      handleTimeout(turn);
-    }, 100);
-  }
-
-  function handleTimeout(loserColor) {
-    if (gameOverByTime || playMode !== "network") return;
-    gameOverByTime = true;
-    busy = true;
-    clearSelection();
-    if (myColor === loserColor && network) {
-      network.sendTimeout(loserColor);
-    }
-    finishByTimeout(loserColor);
-  }
-
-  function finishByTimeout(loserColor) {
-    gameOverByTime = true;
-    stopClock();
-    busy = true;
-    clearSelection();
-    const iLost = myColor === loserColor;
-    statusEl.textContent = iLost
-      ? "Время вышло. Поражение"
-      : "У соперника вышло время. Победа!";
-    updateClockUI();
-    animateCheckmateDefeat(loserColor)
-      .then(() => handleGameEnd(iLost ? "loss" : "win", loserColor))
-      .finally(() => {
-        busy = false;
-        renderBoard();
-        statusEl.textContent = iLost
-          ? "Время вышло. Поражение"
-          : "У соперника вышло время. Победа!";
-        updateClockUI();
-      });
-  }
-
   function setNetStatus(text, isError) {
     netStatus.textContent = text || "";
     netStatus.classList.toggle("is-error", Boolean(isError));
   }
 
   function disconnectNetwork() {
-    stopClock();
     if (network) network.disconnect();
     myColor = null;
-    gameOverByTime = false;
     if (netCodeDisplay) {
       netCodeDisplay.hidden = true;
       netCodeDisplay.textContent = "";
@@ -792,8 +689,6 @@
     hideAllScreens();
     networkScreen.hidden = false;
     setNetStatus("");
-    if (netTimeMine) netTimeMine.disabled = false;
-    if (netTimeOpp) netTimeOpp.disabled = false;
     if (netCodeInput) netCodeInput.value = "";
     if (netCodeDisplay) {
       netCodeDisplay.hidden = true;
@@ -1006,7 +901,6 @@
         boardEl.appendChild(square);
       }
     }
-    if (playMode === "network") updateClockUI();
   }
 
   function clearSelection() {
@@ -1133,20 +1027,15 @@
     }
 
     if (result.status === "checkmate") {
-      stopClock();
       const loser = game.getState().turn;
       await animateCheckmateDefeat(loser);
       await handleGameEnd("mate", loser);
     } else if (result.status === "stalemate") {
-      stopClock();
       await handleGameEnd("draw");
-    } else if (playMode === "network" && !gameOverByTime) {
-      armClockForTurn();
     }
 
     busy = false;
     renderBoard();
-    if (playMode === "network") updateClockUI();
     return result;
   }
 
@@ -1190,7 +1079,7 @@
   }
 
   async function onSquareClick(event) {
-    if (!game || busy || gameOverByTime) return;
+    if (!game || busy) return;
 
     const state = game.getState();
     if (state.status === "checkmate" || state.status === "stalemate") return;
@@ -1235,16 +1124,9 @@
 
   function startGame(mode, options) {
     clearBotTimer();
-    stopClock();
     playMode = mode;
     vsBot = mode === "bot";
     myColor = options && options.myColor ? options.myColor : null;
-    gameOverByTime = false;
-    perMove = {
-      w: Math.max(5, Number(options && options.whiteSec) || 60),
-      b: Math.max(5, Number(options && options.blackSec) || 60),
-    };
-    remaining = { w: perMove.w, b: perMove.b };
     game = ChessGame.createGame();
     clearSelection();
     lastMove = null;
@@ -1252,9 +1134,6 @@
     busy = false;
     renderBoard();
     showBoard();
-    if (clocksEl) clocksEl.hidden = playMode !== "network";
-    if (playMode === "network") armClockForTurn();
-    else updateClockUI();
     if (teacherOn) setTeacherComment(null);
   }
 
@@ -1278,38 +1157,19 @@
   function setupNetworkHandlers() {
     network.on("status", (text) => setNetStatus(text, false));
     network.on("error", (text) => setNetStatus(text, true));
-    network.on("ready", ({ roomCode, whiteSec, blackSec }) => {
-      netTimeMine.disabled = true;
-      netTimeOpp.disabled = true;
+    network.on("ready", ({ roomCode }) => {
       netCodeDisplay.hidden = false;
       netCodeDisplay.textContent = roomCode;
-      setNetStatus(
-        "Код для друга: " +
-          roomCode +
-          ". Твой ход " +
-          formatClock(whiteSec) +
-          ", соперник " +
-          formatClock(blackSec),
-        false
-      );
+      setNetStatus("Код для друга: " + roomCode, false);
     });
-    network.on("connected", ({ myColor: color, whiteSec, blackSec }) => {
+    network.on("connected", ({ myColor: color }) => {
       setNetStatus("Друг подключился! Начинаем…", false);
-      startGame("network", {
-        myColor: color,
-        whiteSec,
-        blackSec,
-      });
+      startGame("network", { myColor: color });
     });
     network.on("move", (data) => {
       onNetworkMove(data);
     });
-    network.on("timeout", (data) => {
-      if (!data || gameOverByTime) return;
-      finishByTimeout(data.loser === "w" || data.loser === "b" ? data.loser : "w");
-    });
     network.on("closed", () => {
-      stopClock();
       if (playMode === "network" && !boardScreen.hidden) {
         statusEl.textContent = "Соперник отключился";
       }
@@ -1345,10 +1205,7 @@
     btnNetJoin.disabled = true;
     setNetStatus("Создаём комнату…", false);
     try {
-      await network.createRoom({
-        whiteSec: Number(netTimeMine.value),
-        blackSec: Number(netTimeOpp.value),
-      });
+      await network.createRoom();
     } catch (err) {
       setNetStatus(
         (err && err.message) ||

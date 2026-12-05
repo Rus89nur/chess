@@ -1015,89 +1015,6 @@
       }
 
 
-      .net-time-box {
-        display: grid;
-        gap: 0.65rem;
-        text-align: left;
-        padding: 0.85rem 0.9rem;
-        border-radius: 14px;
-        background: color-mix(in srgb, white 6%, transparent);
-        border: 1px solid color-mix(in srgb, white 10%, transparent);
-      }
-
-      .net-time-row {
-        display: grid;
-        gap: 0.3rem;
-      }
-
-      .net-time-row label {
-        color: var(--muted);
-        font-size: 0.85rem;
-        font-weight: 650;
-      }
-
-      .net-time-row select {
-        appearance: none;
-        width: 100%;
-        border-radius: 10px;
-        border: 1px solid color-mix(in srgb, white 14%, transparent);
-        background: color-mix(in srgb, white 8%, transparent);
-        color: var(--ink);
-        font: inherit;
-        font-size: 0.95rem;
-        padding: 0.55rem 0.7rem;
-      }
-
-      .clocks {
-        width: 100%;
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 0.55rem;
-      }
-
-      .clocks[hidden] {
-        display: none !important;
-      }
-
-      .clock {
-        padding: 0.45rem 0.6rem;
-        border-radius: 10px;
-        background: color-mix(in srgb, white 8%, transparent);
-        border: 1px solid color-mix(in srgb, white 12%, transparent);
-        text-align: center;
-      }
-
-      .clock.is-active {
-        border-color: color-mix(in srgb, var(--accent) 55%, transparent);
-        background: color-mix(in srgb, var(--accent) 16%, transparent);
-      }
-
-      .clock.is-mine.is-active {
-        box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent);
-      }
-
-      .clock-label {
-        display: block;
-        color: var(--muted);
-        font-size: 0.72rem;
-        font-weight: 700;
-        letter-spacing: 0.03em;
-        text-transform: uppercase;
-      }
-
-      .clock-time {
-        display: block;
-        margin-top: 0.15rem;
-        font-size: 1.15rem;
-        font-weight: 800;
-        font-variant-numeric: tabular-nums;
-      }
-
-      .clock.is-low .clock-time {
-        color: #fca5a5;
-      }
-
-
       .account-btn {
         position: fixed;
         top: 12px;
@@ -1266,7 +1183,7 @@
     </style>
   </head>
   <body>
-    <p class="version" id="app-version">v1.6.3</p>
+    <p class="version" id="app-version">v1.7.0</p>
     
     <button type="button" class="account-btn" id="account-btn">аккаунт</button>
     <div class="account-modal" id="account-modal" hidden>
@@ -1351,36 +1268,8 @@
     
     <section id="screen-network" class="screen" hidden aria-label="Игра по сети">
       <h1 style="margin:0 0 0.75rem;font-size:clamp(1.4rem,4vw,1.8rem)">По сети</h1>
-      <p class="net-hint">Создай комнату и отправь код другу — или введи код, если друг уже создал комнату. Если связь не сработала с первого раза, нажми «Создать комнату» ещё раз. Перед стартом выбери время на ход.</p>
+      <p class="net-hint">Создай комнату и отправь код другу. Друг на своём устройстве нажимает «Играть по сети» и вводит этот код.</p>
       <div class="net-actions" style="margin-top:1rem">
-        <div class="net-time-box" id="net-time-box">
-          <div class="net-time-row">
-            <label for="net-time-mine">Время на твой ход</label>
-            <select id="net-time-mine">
-<option value="15">15 сек</option>
-<option value="30">30 сек</option>
-<option value="45">45 сек</option>
-<option value="60" selected>1 мин</option>
-<option value="90">1.5 мин</option>
-<option value="120">2 мин</option>
-<option value="180">3 мин</option>
-<option value="300">5 мин</option>
-</select>
-          </div>
-          <div class="net-time-row">
-            <label for="net-time-opp">Время на ход соперника</label>
-            <select id="net-time-opp">
-<option value="15">15 сек</option>
-<option value="30">30 сек</option>
-<option value="45">45 сек</option>
-<option value="60" selected>1 мин</option>
-<option value="90">1.5 мин</option>
-<option value="120">2 мин</option>
-<option value="180">3 мин</option>
-<option value="300">5 мин</option>
-</select>
-          </div>
-        </div>
         <button type="button" class="btn btn-mode-lg net" id="btn-net-create">Создать комнату</button>
         <div class="net-join-row">
           <input class="net-input" id="net-code-input" maxlength="8" placeholder="КОД" autocomplete="off" spellcheck="false" />
@@ -1418,16 +1307,6 @@
           <select id="level-select" aria-label="Уровень сложности"></select>
         </label>
       </div>
-      <div class="clocks" id="clocks" hidden>
-        <div class="clock" id="clock-white">
-          <span class="clock-label">Белые</span>
-          <span class="clock-time" id="clock-white-time">1:00</span>
-        </div>
-        <div class="clock" id="clock-black">
-          <span class="clock-label">Чёрные</span>
-          <span class="clock-time" id="clock-black-time">1:00</span>
-        </div>
-      </div>
       <div class="board-wrap">
         <div class="board" id="board" role="grid" aria-label="Доска 8 на 8"></div>
       </div>
@@ -1440,13 +1319,12 @@
       </aside>
     </section>
 
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.5/peerjs.min.js"></script>
-    <script src="accounts.js?v=1.6.3"></script>
-    <script src="chess.js?v=1.6.3"></script>
-    <script src="network.js?v=1.6.3"></script>
-    <script src="celebrate.js?v=1.6.3"></script>
-    <script src="bot.js?v=1.6.3"></script>
-    <script src="teacher.js?v=1.6.3"></script>
-    <script src="app.js?v=1.6.3"></script>
+    <script src="accounts.js?v=1.7.0"></script>
+    <script src="chess.js?v=1.7.0"></script>
+    <script src="network.js?v=1.7.0"></script>
+    <script src="celebrate.js?v=1.7.0"></script>
+    <script src="bot.js?v=1.7.0"></script>
+    <script src="teacher.js?v=1.7.0"></script>
+    <script src="app.js?v=1.7.0"></script>
   </body>
 </html>
