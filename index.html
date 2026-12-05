@@ -797,14 +797,47 @@
         font-size: clamp(1.7rem, 7.5vw, 3.6rem);
       }
 
+
+      .style-toggle {
+        position: fixed;
+        top: 48px;
+        right: 14px;
+        z-index: 22;
+        appearance: none;
+        border: 1px solid color-mix(in srgb, white 14%, transparent);
+        background: color-mix(in srgb, var(--panel) 92%, transparent);
+        color: var(--muted);
+        border-radius: 999px;
+        padding: 0.35rem 0.7rem;
+        font: inherit;
+        font-size: 0.72rem;
+        font-weight: 700;
+        letter-spacing: 0.03em;
+        cursor: pointer;
+      }
+
+      .style-toggle:hover {
+        color: #e2e8f0;
+        background: color-mix(in srgb, white 12%, transparent);
+      }
+
+      .style-panel {
+        top: 84px;
+      }
+
+      .style-panel.is-collapsed {
+        display: none !important;
+      }
+
     </style>
   </head>
   <body>
-    <p class="version" id="app-version">v0.9.0</p>
+    <p class="version" id="app-version">v0.9.1</p>
     <button type="button" class="info-link" id="info-link">информация</button>
     <div class="info-popover" id="info-popover" hidden role="dialog" aria-label="Информация">
       Создатель: Шелудько Арсений
     </div>
+    <button type="button" class="style-toggle" id="style-toggle" aria-expanded="true" aria-controls="style-panel">стиль</button>
     <aside class="style-panel" id="style-panel" aria-label="Стиль фигур">
       <p class="style-panel-title">Стиль</p>
       <div class="style-options" id="style-options"></div>
@@ -860,9 +893,9 @@
       </aside>
     </section>
 
-    <script src="chess.js?v=0.9.0"></script>
-    <script src="bot.js?v=0.9.0"></script>
-    <script src="teacher.js?v=0.9.0"></script>
-    <script src="app.js?v=0.9.0"></script>
+    <script src="chess.js?v=0.9.1"></script>
+    <script src="bot.js?v=0.9.1"></script>
+    <script src="teacher.js?v=0.9.1"></script>
+    <script src="app.js?v=0.9.1"></script>
   </body>
 </html>

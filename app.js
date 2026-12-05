@@ -14,9 +14,9 @@
         k: "🤴",
         q: "👸",
         r: "🏰",
-        b: "🛡️",
+        b: "🪖",
         n: "🐴",
-        p: "🪖",
+        p: "💂",
       },
     },
   };
@@ -25,6 +25,7 @@
   const FALL_MS = 700;
   const LEVEL_KEY = "chess-bot-level";
   const STYLE_KEY = "chess-piece-style";
+  const STYLE_PANEL_KEY = "chess-style-panel-open";
 
   const home = document.getElementById("screen-home");
   const modeScreen = document.getElementById("screen-mode");
@@ -50,6 +51,8 @@
   const infoLink = document.getElementById("info-link");
   const infoPopover = document.getElementById("info-popover");
   const styleOptions = document.getElementById("style-options");
+  const stylePanel = document.getElementById("style-panel");
+  const styleToggle = document.getElementById("style-toggle");
 
   let game = null;
   let selected = null;
@@ -94,6 +97,21 @@
   function loadPieceStyle() {
     const raw = localStorage.getItem(STYLE_KEY);
     if (raw && STYLES[raw]) pieceStyle = raw;
+  }
+
+
+  function setStylePanelOpen(open) {
+    stylePanel.classList.toggle("is-collapsed", !open);
+    styleToggle.setAttribute("aria-expanded", open ? "true" : "false");
+    styleToggle.textContent = open ? "стиль ▾" : "стиль ▸";
+    localStorage.setItem(STYLE_PANEL_KEY, open ? "1" : "0");
+  }
+
+  function loadStylePanelOpen() {
+    const raw = localStorage.getItem(STYLE_PANEL_KEY);
+    // по умолчанию скрыт, чтобы не мешал
+    const open = raw === "1";
+    setStylePanelOpen(open);
   }
 
   function buildStyleUI() {
@@ -606,6 +624,7 @@
   loadPieceStyle();
   buildLevelUI();
   buildStyleUI();
+  loadStylePanelOpen();
 
   btnPlay.addEventListener("click", showMode);
   btnModeBack.addEventListener("click", showHome);
@@ -623,6 +642,11 @@
     event.stopPropagation();
     infoPopover.hidden = !infoPopover.hidden;
   }
+
+  styleToggle.addEventListener("click", () => {
+    const open = stylePanel.classList.contains("is-collapsed");
+    setStylePanelOpen(open);
+  });
 
   infoLink.addEventListener("click", toggleInfo);
   document.addEventListener("click", (event) => {
