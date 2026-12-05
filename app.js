@@ -46,6 +46,7 @@
   let teacherOn = false;
   let difficulty = 3;
   let vsBot = true;
+  let mateEffect = null;
 
   function loadDifficulty() {
     const raw = Number(localStorage.getItem(LEVEL_KEY));
@@ -147,6 +148,55 @@
     return boardEl.querySelector(`[data-r="${r}"][data-c="${c}"]`);
   }
 
+  function findKingSquare(board, color) {
+    for (let r = 0; r < 8; r++) {
+      for (let c = 0; c < 8; c++) {
+        const p = board[r][c];
+        if (p && p.type === "k" && p.color === color) return { r, c };
+      }
+    }
+    return null;
+  }
+
+  function animateCheckmateDefeat(loserColor) {
+    return new Promise((resolve) => {
+      const state = game.getState();
+      const pos = findKingSquare(state.board, loserColor);
+      if (!pos) {
+        resolve();
+        return;
+      }
+
+      const square = squareEl(pos.r, pos.c);
+      const king = square && square.querySelector(".piece");
+      if (!king) {
+        resolve();
+        return;
+      }
+
+      king.classList.add("king-falling");
+
+      const box = square.getBoundingClientRect();
+      const sword = document.createElement("div");
+      sword.className = "sword-drop";
+      sword.textContent = "⚔️";
+      sword.setAttribute("aria-hidden", "true");
+      sword.style.left = box.left + box.width * 0.35 + "px";
+      sword.style.top = box.top + box.height * 0.15 + "px";
+      document.body.appendChild(sword);
+
+      const finish = () => {
+        sword.remove();
+        mateEffect = { r: pos.r, c: pos.c, color: loserColor };
+        renderBoard();
+        resolve();
+      };
+
+      setTimeout(finish, 1050);
+    });
+  }
+
+
   function collectMoves() {
     const { board, turn } = game.getState();
     const list = [];
@@ -243,6 +293,20 @@
           const span = document.createElement("span");
           span.className = "piece " + (piece.color === "w" ? "white" : "black");
           span.textContent = PIECE_GLYPH[piece.type] || "";
+          if (
+            mateEffect &&
+            piece.type === "k" &&
+            mateEffect.r === r &&
+            mateEffect.c === c &&
+            mateEffect.color === piece.color
+          ) {
+            span.classList.add("king-fallen");
+            const sword = document.createElement("span");
+            sword.className = "sword-rest";
+            sword.textContent = "⚔️";
+            sword.setAttribute("aria-hidden", "true");
+            square.appendChild(sword);
+          }
           square.appendChild(span);
         }
 
@@ -334,6 +398,14 @@
 
     lastMove = { from: { ...move.from }, to: { ...move.to } };
     reviewAndShow(before, move, side, alts);
+    renderBoard();
+
+    if (result.status === "checkmate") {
+      // ходит тот, кто уже не может — он проиграл
+      const loser = game.getState().turn;
+      await animateCheckmateDefeat(loser);
+    }
+
     busy = false;
     renderBoard();
     return result;
@@ -427,6 +499,7 @@
     game = ChessGame.createGame();
     clearSelection();
     lastMove = null;
+    mateEffect = null;
     busy = false;
     renderBoard();
     showBoard();
