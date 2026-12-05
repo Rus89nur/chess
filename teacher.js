@@ -68,12 +68,18 @@
     return false;
   }
 
-  function commentMove({ before, after, move, side, game, alternatives }) {
+  function commentMove({ before, after, move, side, game, alternatives, vsBot = true }) {
     const from = move.from;
     const to = move.to;
     const moved = before.board[from.r][from.c];
     const captured = before.board[to.r][to.c];
-    const who = side === "w" ? "Ты" : "Бот";
+    const who = vsBot
+      ? side === "w"
+        ? "Ты"
+        : "Бот"
+      : side === "w"
+        ? "Белые"
+        : "Чёрные";
     const pieceName = NAMES[moved?.type] || "фигура";
     const fromSq = sqName(from.r, from.c);
     const toSq = sqName(to.r, to.c);
@@ -175,12 +181,16 @@
         score -= 4;
         notes.push("Короля рано таскать по доске — это слабо и опасно.");
       }
-    } else {
+    } else if (vsBot) {
       if (matDelta >= 5) {
         notes.push("Бот зевнул материал — пользуйся, не зевай в ответ.");
       }
       if (hanging) {
         notes.push("Бот подставил фигуру. Накажи взятием, если можно.");
+      }
+    } else {
+      if (hanging) {
+        notes.push("Фигура висит — второй игрок может забрать.");
       }
     }
 

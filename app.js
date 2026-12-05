@@ -14,18 +14,23 @@
   const LEVEL_KEY = "chess-bot-level";
 
   const home = document.getElementById("screen-home");
+  const modeScreen = document.getElementById("screen-mode");
   const boardScreen = document.getElementById("screen-board");
   const boardEl = document.getElementById("board");
   const statusEl = document.getElementById("board-status");
   const btnPlay = document.getElementById("btn-play");
   const btnBack = document.getElementById("btn-back");
   const btnTeacher = document.getElementById("btn-teacher");
+  const btnModeBot = document.getElementById("btn-mode-bot");
+  const btnModeHotseat = document.getElementById("btn-mode-hotseat");
+  const btnModeBack = document.getElementById("btn-mode-back");
   const teacherPanel = document.getElementById("teacher-panel");
   const teacherText = document.getElementById("teacher-text");
   const teacherHint = document.getElementById("teacher-hint");
   const levelGrid = document.getElementById("level-grid");
   const levelName = document.getElementById("level-name");
   const levelSelect = document.getElementById("level-select");
+  const boardMeta = document.querySelector(".board-meta");
   const infoLink = document.getElementById("info-link");
   const infoPopover = document.getElementById("info-popover");
 
@@ -37,6 +42,7 @@
   let busy = false;
   let teacherOn = false;
   let difficulty = 3;
+  let vsBot = true;
 
   function loadDifficulty() {
     const raw = Number(localStorage.getItem(LEVEL_KEY));
@@ -75,7 +81,8 @@
     ChessBot.LEVELS.forEach((level) => {
       const btn = document.createElement("button");
       btn.type = "button";
-      btn.className = "level-btn" + (level.accent === "magnus" ? " level-btn-magnus" : "");
+      btn.className =
+        "level-btn" + (level.accent === "magnus" ? " level-btn-magnus" : "");
       btn.dataset.level = String(level.id);
       btn.textContent = level.id === 8 ? "M" : String(level.id);
       btn.title = level.title;
@@ -94,15 +101,28 @@
     syncLevelUI();
   }
 
+  function hideAllScreens() {
+    home.hidden = true;
+    modeScreen.hidden = true;
+    boardScreen.hidden = true;
+  }
+
   function showHome() {
     clearBotTimer();
-    boardScreen.hidden = true;
+    hideAllScreens();
     home.hidden = false;
   }
 
+  function showMode() {
+    clearBotTimer();
+    hideAllScreens();
+    modeScreen.hidden = false;
+  }
+
   function showBoard() {
-    home.hidden = true;
+    hideAllScreens();
     boardScreen.hidden = false;
+    if (boardMeta) boardMeta.hidden = !vsBot;
   }
 
   function clearBotTimer() {
@@ -132,14 +152,26 @@
 
   function statusText(state) {
     if (state.status === "checkmate") {
-      return state.turn === "w" ? "Мат. Победил бот" : "Мат. Вы победили!";
+      if (vsBot) {
+        return state.turn === "w" ? "Мат. Победил бот" : "Мат. Вы победили!";
+      }
+      return state.turn === "w" ? "Мат. Победили чёрные" : "Мат. Победили белые";
     }
     if (state.status === "stalemate") return "Пат — ничья";
-    if (busy || state.turn === "b") {
-      return difficulty === 8 ? "Магнус считает…" : "Ход бота…";
+
+    if (vsBot) {
+      if (busy || state.turn === "b") {
+        return difficulty === 8 ? "Магнус считает…" : "Ход бота…";
+      }
+      if (state.status === "check") return "Шах! Ваш ход";
+      return difficulty === 8
+        ? "Ваш ход · Магнус"
+        : "Ваш ход · ур. " + difficulty;
     }
-    if (state.status === "check") return "Шах! Ваш ход";
-    return difficulty === 8 ? "Ваш ход · Магнус" : "Ваш ход · ур. " + difficulty;
+
+    const side = state.turn === "w" ? "белых" : "чёрных";
+    if (state.status === "check") return "Шах! Ход " + side;
+    return "Ход " + side;
   }
 
   function setTeacherComment(review) {
@@ -153,8 +185,9 @@
       teacherText.appendChild(document.createTextNode(" " + review.text));
       teacherHint.textContent = review.hint || "";
     } else {
-      teacherText.textContent =
-        "Включено. Буду честно разносить слабые ходы и хвалить сильные.";
+      teacherText.textContent = vsBot
+        ? "Включено. Буду честно разносить слабые ходы и хвалить сильные."
+        : "Включено. Оцениваю ходы белых и чёрных на одном экране.";
       teacherHint.textContent = "";
     }
   }
@@ -267,6 +300,7 @@
       side,
       game,
       alternatives,
+      vsBot,
     });
     setTeacherComment(review);
   }
@@ -295,6 +329,7 @@
   }
 
   function scheduleBotMove() {
+    if (!vsBot) return;
     clearBotTimer();
     const state = game.getState();
     if (
@@ -336,14 +371,12 @@
     if (!game || busy) return;
 
     const state = game.getState();
-    if (
-      state.turn !== "w" ||
-      state.status === "checkmate" ||
-      state.status === "stalemate"
-    ) {
-      return;
-    }
+    if (state.status === "checkmate" || state.status === "stalemate") return;
 
+    // против бота ходит только человек белыми
+    if (vsBot && state.turn !== "w") return;
+
+    const turn = state.turn;
     const r = Number(event.currentTarget.dataset.r);
     const c = Number(event.currentTarget.dataset.c);
     const piece = state.board[r][c];
@@ -352,13 +385,13 @@
       const move = legalTargets.find((m) => m.to.r === r && m.to.c === c);
       if (move) {
         const alternatives = collectMoves();
-        const result = await performMove(move, "w", alternatives);
-        if (result && result.ok) scheduleBotMove();
+        const result = await performMove(move, turn, alternatives);
+        if (result && result.ok && vsBot) scheduleBotMove();
         return;
       }
     }
 
-    if (piece && piece.color === "w") {
+    if (piece && piece.color === turn) {
       selected = { r, c };
       legalTargets = game.movesFrom(r, c);
       renderBoard();
@@ -377,8 +410,9 @@
     if (teacherOn) setTeacherComment(null);
   }
 
-  function startGame() {
+  function startGame(modeVsBot) {
     clearBotTimer();
+    vsBot = modeVsBot;
     game = ChessGame.createGame();
     clearSelection();
     lastMove = null;
@@ -391,8 +425,11 @@
   loadDifficulty();
   buildLevelUI();
 
-  btnPlay.addEventListener("click", startGame);
-  btnBack.addEventListener("click", showHome);
+  btnPlay.addEventListener("click", showMode);
+  btnModeBack.addEventListener("click", showHome);
+  btnModeBot.addEventListener("click", () => startGame(true));
+  btnModeHotseat.addEventListener("click", () => startGame(false));
+  btnBack.addEventListener("click", showMode);
   btnTeacher.addEventListener("click", toggleTeacher);
 
   function toggleInfo(event) {

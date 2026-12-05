@@ -462,10 +462,54 @@
         display: none !important;
       }
 
+
+      #screen-mode {
+        width: min(92vw, 420px);
+        padding: 2.5rem 2rem;
+        text-align: center;
+        background: color-mix(in srgb, var(--panel) 88%, transparent);
+        border: 1px solid color-mix(in srgb, white 12%, transparent);
+        border-radius: 18px;
+      }
+
+      .mode-actions {
+        display: grid;
+        gap: 0.75rem;
+        margin-top: 0.25rem;
+      }
+
+      .btn-mode {
+        width: 100%;
+        background: color-mix(in srgb, white 10%, transparent);
+        color: var(--ink);
+        border: 1px solid color-mix(in srgb, white 14%, transparent);
+      }
+
+      .btn-mode:hover {
+        background: color-mix(in srgb, white 16%, transparent);
+      }
+
+      .btn-mode-bot {
+        background: var(--accent);
+        color: #052e16;
+        border: 0;
+      }
+
+      .btn-mode-bot:hover {
+        background: #4ade80;
+      }
+
+      .mode-note {
+        margin: 0 0 1.2rem;
+        color: var(--muted);
+        font-size: 0.95rem;
+        line-height: 1.4;
+      }
+
     </style>
   </head>
   <body>
-    <p class="version" id="app-version">v0.6.2</p>
+    <p class="version" id="app-version">v0.7.0</p>
     <button type="button" class="info-link" id="info-link">информация</button>
     <div class="info-popover" id="info-popover" hidden role="dialog" aria-label="Информация">
       Создатель: Шелудько Арсений
@@ -480,6 +524,18 @@
         <p class="level-name" id="level-name">3 · Нормально</p>
       </div>
       <button type="button" class="btn btn-play" id="btn-play">Играть</button>
+    </section>
+
+    
+    <section id="screen-mode" class="screen" hidden aria-label="Режим игры">
+      <div class="mark" aria-hidden="true">♟</div>
+      <h1>Режим</h1>
+      <p class="mode-note">Выбери, как играть</p>
+      <div class="mode-actions">
+        <button type="button" class="btn btn-mode btn-mode-bot" id="btn-mode-bot">Играть с ботом</button>
+        <button type="button" class="btn btn-mode" id="btn-mode-hotseat">Играть на одном экране</button>
+        <button type="button" class="btn btn-tool" id="btn-mode-back">Назад</button>
+      </div>
     </section>
 
     <section id="screen-board" class="screen" hidden aria-label="Шахматная доска">
@@ -508,9 +564,9 @@
       </aside>
     </section>
 
-    <script src="chess.js?v=0.6.2"></script>
-    <script src="bot.js?v=0.6.2"></script>
-    <script src="teacher.js?v=0.6.2"></script>
-    <script src="app.js?v=0.6.2"></script>
+    <script src="chess.js?v=0.7.0"></script>
+    <script src="bot.js?v=0.7.0"></script>
+    <script src="teacher.js?v=0.7.0"></script>
+    <script src="app.js?v=0.7.0"></script>
   </body>
 </html>
