@@ -22,12 +22,14 @@
   function createNetwork() {
     let peer = null;
     let conn = null;
-    let role = null; // host | guest
+    let role = null;
     let roomCode = null;
+    let timeConfig = { whiteSec: 60, blackSec: 60 };
     const handlers = {
       ready: null,
       connected: null,
       move: null,
+      timeout: null,
       status: null,
       error: null,
       closed: null,
@@ -52,19 +54,38 @@
       conn = connection;
       conn.on("open", () => {
         emit("status", "Связь установлена");
-        emit("connected", {
-          role,
-          roomCode,
-          myColor: role === "host" ? "w" : "b",
-        });
         if (asHost) {
-          conn.send({ type: "hello", role: "host" });
+          conn.send({
+            type: "start",
+            whiteSec: timeConfig.whiteSec,
+            blackSec: timeConfig.blackSec,
+          });
+          emit("connected", {
+            role,
+            roomCode,
+            myColor: "w",
+            whiteSec: timeConfig.whiteSec,
+            blackSec: timeConfig.blackSec,
+          });
         }
       });
       conn.on("data", (data) => {
         if (!data || typeof data !== "object") return;
+        if (data.type === "start" && role === "guest") {
+          timeConfig = {
+            whiteSec: Number(data.whiteSec) || 60,
+            blackSec: Number(data.blackSec) || 60,
+          };
+          emit("connected", {
+            role,
+            roomCode,
+            myColor: "b",
+            whiteSec: timeConfig.whiteSec,
+            blackSec: timeConfig.blackSec,
+          });
+        }
         if (data.type === "move") emit("move", data);
-        if (data.type === "hello") emit("status", "Друг в комнате");
+        if (data.type === "timeout") emit("timeout", data);
       });
       conn.on("close", () => {
         emit("status", "Связь разорвана");
@@ -79,13 +100,17 @@
       handlers[event] = fn;
     }
 
-    function createRoom() {
+    function createRoom(options) {
       return new Promise((resolve, reject) => {
         if (typeof Peer === "undefined") {
           reject(new Error("PeerJS не загрузился. Проверьте интернет."));
           return;
         }
         cleanupPeer();
+        timeConfig = {
+          whiteSec: Math.max(5, Number(options && options.whiteSec) || 60),
+          blackSec: Math.max(5, Number(options && options.blackSec) || 60),
+        };
         roomCode = randomCode();
         role = "host";
         const id = roomIdFromCode(roomCode);
@@ -93,9 +118,14 @@
         peer = new Peer(id, { debug: 0 });
 
         peer.on("open", () => {
-          emit("ready", { roomCode, role: "host" });
+          emit("ready", {
+            roomCode,
+            role: "host",
+            whiteSec: timeConfig.whiteSec,
+            blackSec: timeConfig.blackSec,
+          });
           emit("status", "Ждём друга… Код: " + roomCode);
-          resolve({ roomCode });
+          resolve({ roomCode, ...timeConfig });
         });
 
         peer.on("connection", (connection) => {
@@ -107,11 +137,12 @@
         });
 
         peer.on("error", (err) => {
-          const msg = err && err.type === "unavailable-id"
-            ? "Код занят, попробуйте ещё раз"
-            : err && err.message
-              ? err.message
-              : "Не удалось создать комнату";
+          const msg =
+            err && err.type === "unavailable-id"
+              ? "Код занят, попробуйте ещё раз"
+              : err && err.message
+                ? err.message
+                : "Не удалось создать комнату";
           emit("error", msg);
           reject(new Error(msg));
         });
@@ -139,6 +170,7 @@
         emit("status", "Подключаемся…");
         peer = new Peer(undefined, { debug: 0 });
 
+        let settled = false;
         peer.on("open", () => {
           const connection = peer.connect(hostId, {
             reliable: true,
@@ -146,7 +178,10 @@
           });
           wireConnection(connection, false);
           connection.on("open", () => {
-            resolve({ roomCode });
+            if (!settled) {
+              settled = true;
+              resolve({ roomCode });
+            }
           });
         });
 
@@ -158,7 +193,10 @@
                 ? err.message
                 : "Не удалось подключиться";
           emit("error", msg);
-          reject(new Error(msg));
+          if (!settled) {
+            settled = true;
+            reject(new Error(msg));
+          }
         });
       });
     }
@@ -172,6 +210,12 @@
         promotion: move.promotion ? "q" : undefined,
         enPassant: Boolean(move.enPassant),
       });
+      return true;
+    }
+
+    function sendTimeout(loserColor) {
+      if (!conn || !conn.open) return false;
+      conn.send({ type: "timeout", loser: loserColor });
       return true;
     }
 
@@ -191,10 +235,12 @@
       createRoom,
       joinRoom,
       sendMove,
+      sendTimeout,
       disconnect,
       isConnected,
       getRoomCode: () => roomCode,
       getRole: () => role,
+      getTimeConfig: () => ({ ...timeConfig }),
     };
   }
 
