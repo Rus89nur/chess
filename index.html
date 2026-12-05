@@ -904,10 +904,88 @@
         filter: brightness(0.62) contrast(1.15);
       }
 
+
+      .btn-mode-lg.net {
+        background: color-mix(in srgb, #38bdf8 28%, transparent);
+        border: 1px solid color-mix(in srgb, #38bdf8 50%, transparent);
+        color: #e0f2fe;
+      }
+
+      .btn-mode-lg.net:hover {
+        background: color-mix(in srgb, #38bdf8 40%, transparent);
+      }
+
+      #screen-network {
+        width: min(92vw, 440px);
+        padding: 2rem 1.5rem;
+        text-align: center;
+        background: color-mix(in srgb, var(--panel) 88%, transparent);
+        border: 1px solid color-mix(in srgb, white 12%, transparent);
+        border-radius: 18px;
+      }
+
+      .net-actions {
+        display: grid;
+        gap: 0.85rem;
+      }
+
+      .net-code {
+        margin: 0.2rem 0 0;
+        font-size: clamp(1.8rem, 7vw, 2.4rem);
+        font-weight: 800;
+        letter-spacing: 0.18em;
+        color: #7dd3fc;
+      }
+
+      .net-status {
+        margin: 0.35rem 0 0;
+        color: var(--muted);
+        font-size: 0.95rem;
+        line-height: 1.4;
+        min-height: 1.4em;
+      }
+
+      .net-status.is-error {
+        color: #fca5a5;
+      }
+
+      .net-join-row {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 0.5rem;
+      }
+
+      .net-input {
+        width: 100%;
+        border-radius: 12px;
+        border: 1px solid color-mix(in srgb, white 14%, transparent);
+        background: color-mix(in srgb, white 8%, transparent);
+        color: var(--ink);
+        font: inherit;
+        font-size: 1.05rem;
+        font-weight: 700;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        padding: 0.75rem 0.85rem;
+        text-align: center;
+      }
+
+      .net-input:focus {
+        outline: 2px solid color-mix(in srgb, #38bdf8 55%, transparent);
+        outline-offset: 1px;
+      }
+
+      .net-hint {
+        margin: 0;
+        color: var(--muted);
+        font-size: 0.88rem;
+        line-height: 1.4;
+      }
+
     </style>
   </head>
   <body>
-    <p class="version" id="app-version">v0.9.3</p>
+    <p class="version" id="app-version">v1.0.0</p>
     <button type="button" class="info-link" id="info-link">информация</button>
     <div class="info-popover" id="info-popover" hidden role="dialog" aria-label="Информация">
       Создатель: Шелудько Арсений
@@ -927,7 +1005,24 @@
       <div class="mode-actions">
         <button type="button" class="btn btn-mode-lg" id="btn-mode-hotseat">Играть на одном экране</button>
         <button type="button" class="btn btn-mode-lg bot" id="btn-mode-bot">Играть ботом</button>
+        <button type="button" class="btn btn-mode-lg net" id="btn-mode-network">Играть по сети</button>
         <button type="button" class="btn btn-tool btn-back-small" id="btn-mode-back">Назад</button>
+      </div>
+    </section>
+
+    
+    <section id="screen-network" class="screen" hidden aria-label="Игра по сети">
+      <h1 style="margin:0 0 0.75rem;font-size:clamp(1.4rem,4vw,1.8rem)">По сети</h1>
+      <p class="net-hint">Создай комнату и отправь код другу — или введи его код.</p>
+      <div class="net-actions" style="margin-top:1rem">
+        <button type="button" class="btn btn-mode-lg net" id="btn-net-create">Создать комнату</button>
+        <div class="net-join-row">
+          <input class="net-input" id="net-code-input" maxlength="8" placeholder="КОД" autocomplete="off" spellcheck="false" />
+          <button type="button" class="btn btn-tool" id="btn-net-join">Войти</button>
+        </div>
+        <p class="net-code" id="net-code-display" hidden></p>
+        <p class="net-status" id="net-status"></p>
+        <button type="button" class="btn btn-tool btn-back-small" id="btn-net-back">Назад</button>
       </div>
     </section>
 
@@ -969,9 +1064,11 @@
       </aside>
     </section>
 
-    <script src="chess.js?v=0.9.3"></script>
-    <script src="bot.js?v=0.9.3"></script>
-    <script src="teacher.js?v=0.9.3"></script>
-    <script src="app.js?v=0.9.3"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.5/peerjs.min.js"></script>
+    <script src="chess.js?v=1.0.0"></script>
+    <script src="network.js?v=1.0.0"></script>
+    <script src="bot.js?v=1.0.0"></script>
+    <script src="teacher.js?v=1.0.0"></script>
+    <script src="app.js?v=1.0.0"></script>
   </body>
 </html>

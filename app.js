@@ -39,6 +39,14 @@
   const btnModeBot = document.getElementById("btn-mode-bot");
   const btnModeHotseat = document.getElementById("btn-mode-hotseat");
   const btnModeBack = document.getElementById("btn-mode-back");
+  const btnModeNetwork = document.getElementById("btn-mode-network");
+  const networkScreen = document.getElementById("screen-network");
+  const btnNetCreate = document.getElementById("btn-net-create");
+  const btnNetJoin = document.getElementById("btn-net-join");
+  const btnNetBack = document.getElementById("btn-net-back");
+  const netCodeInput = document.getElementById("net-code-input");
+  const netCodeDisplay = document.getElementById("net-code-display");
+  const netStatus = document.getElementById("net-status");
   const btnDiffStart = document.getElementById("btn-diff-start");
   const btnDiffBack = document.getElementById("btn-diff-back");
   const teacherPanel = document.getElementById("teacher-panel");
@@ -64,6 +72,10 @@
   let teacherOn = false;
   let difficulty = 3;
   let vsBot = true;
+  let playMode = "bot"; // bot | hotseat | network
+  let myColor = null; // w | b | null
+  let network = ChessNetwork.createNetwork();
+  let applyingNetworkMove = false;
   let mateEffect = null;
   let pieceStyle = "classic";
   let previewStyle = null;
@@ -262,11 +274,13 @@
     home.hidden = true;
     modeScreen.hidden = true;
     difficultyScreen.hidden = true;
+    networkScreen.hidden = true;
     boardScreen.hidden = true;
   }
 
   function showHome() {
     clearBotTimer();
+    disconnectNetwork();
     hideAllScreens();
     home.hidden = false;
   }
@@ -275,6 +289,33 @@
     clearBotTimer();
     hideAllScreens();
     modeScreen.hidden = false;
+  }
+
+  function setNetStatus(text, isError) {
+    netStatus.textContent = text || "";
+    netStatus.classList.toggle("is-error", Boolean(isError));
+  }
+
+  function disconnectNetwork() {
+    if (network) network.disconnect();
+    myColor = null;
+    if (netCodeDisplay) {
+      netCodeDisplay.hidden = true;
+      netCodeDisplay.textContent = "";
+    }
+    setNetStatus("");
+  }
+
+  function showNetwork() {
+    clearBotTimer();
+    hideAllScreens();
+    networkScreen.hidden = false;
+    setNetStatus("");
+    if (netCodeInput) netCodeInput.value = "";
+    if (netCodeDisplay) {
+      netCodeDisplay.hidden = true;
+      netCodeDisplay.textContent = "";
+    }
   }
 
   function showDifficulty() {
@@ -287,7 +328,7 @@
   function showBoard() {
     hideAllScreens();
     boardScreen.hidden = false;
-    if (boardMeta) boardMeta.hidden = !vsBot;
+    if (boardMeta) boardMeta.hidden = playMode !== "bot";
   }
 
   function clearBotTimer() {
@@ -366,14 +407,17 @@
 
   function statusText(state) {
     if (state.status === "checkmate") {
-      if (vsBot) {
+      if (playMode === "bot") {
         return state.turn === "w" ? "Мат. Победил бот" : "Мат. Вы победили!";
+      }
+      if (playMode === "network" && myColor) {
+        return state.turn === myColor ? "Мат. Поражение" : "Мат. Победа!";
       }
       return state.turn === "w" ? "Мат. Победили чёрные" : "Мат. Победили белые";
     }
     if (state.status === "stalemate") return "Пат — ничья";
 
-    if (vsBot) {
+    if (playMode === "bot") {
       if (busy || state.turn === "b") {
         return difficulty === 8 ? "Магнус считает…" : "Ход бота…";
       }
@@ -381,6 +425,15 @@
       return difficulty === 8
         ? "Ваш ход · Магнус"
         : "Ваш ход · ур. " + difficulty;
+    }
+
+    if (playMode === "network") {
+      const mine = state.turn === myColor;
+      const side = state.turn === "w" ? "белых" : "чёрных";
+      if (state.status === "check") {
+        return mine ? "Шах! Ваш ход" : "Шах! Ход соперника (" + side + ")";
+      }
+      return mine ? "Ваш ход (" + side + ")" : "Ход соперника (" + side + ")";
     }
 
     const side = state.turn === "w" ? "белых" : "чёрных";
@@ -399,9 +452,12 @@
       teacherText.appendChild(document.createTextNode(" " + review.text));
       teacherHint.textContent = review.hint || "";
     } else {
-      teacherText.textContent = vsBot
-        ? "Включено. Буду честно разносить слабые ходы и хвалить сильные."
-        : "Включено. Оцениваю ходы белых и чёрных на одном экране.";
+      teacherText.textContent =
+        playMode === "bot"
+          ? "Включено. Буду честно разносить слабые ходы и хвалить сильные."
+          : playMode === "network"
+            ? "Включено. Оцениваю ходы в сетевой партии."
+            : "Включено. Оцениваю ходы белых и чёрных на одном экране.";
       teacherHint.textContent = "";
     }
   }
@@ -546,7 +602,7 @@
       side,
       game,
       alternatives,
-      vsBot,
+      vsBot: playMode === "bot",
     });
     setTeacherComment(review);
   }
@@ -583,8 +639,16 @@
     reviewAndShow(before, move, side, alts);
     renderBoard();
 
+    if (
+      playMode === "network" &&
+      !applyingNetworkMove &&
+      network &&
+      network.isConnected()
+    ) {
+      network.sendMove(move);
+    }
+
     if (result.status === "checkmate") {
-      // ходит тот, кто уже не может — он проиграл
       const loser = game.getState().turn;
       await animateCheckmateDefeat(loser);
     }
@@ -639,8 +703,8 @@
     const state = game.getState();
     if (state.status === "checkmate" || state.status === "stalemate") return;
 
-    // против бота ходит только человек белыми
-    if (vsBot && state.turn !== "w") return;
+    if (playMode === "bot" && state.turn !== "w") return;
+    if (playMode === "network" && myColor && state.turn !== myColor) return;
 
     const turn = state.turn;
     const r = Number(event.currentTarget.dataset.r);
@@ -652,12 +716,13 @@
       if (move) {
         const alternatives = collectMoves();
         const result = await performMove(move, turn, alternatives);
-        if (result && result.ok && vsBot) scheduleBotMove();
+        if (result && result.ok && playMode === "bot") scheduleBotMove();
         return;
       }
     }
 
     if (piece && piece.color === turn) {
+      if (playMode === "network" && myColor && piece.color !== myColor) return;
       selected = { r, c };
       legalTargets = game.movesFrom(r, c);
       renderBoard();
@@ -676,9 +741,11 @@
     if (teacherOn) setTeacherComment(null);
   }
 
-  function startGame(modeVsBot) {
+  function startGame(mode, options) {
     clearBotTimer();
-    vsBot = modeVsBot;
+    playMode = mode;
+    vsBot = mode === "bot";
+    myColor = options && options.myColor ? options.myColor : null;
     game = ChessGame.createGame();
     clearSelection();
     lastMove = null;
@@ -689,20 +756,92 @@
     if (teacherOn) setTeacherComment(null);
   }
 
+  async function onNetworkMove(data) {
+    if (!game || playMode !== "network") return;
+    const move = {
+      from: data.from,
+      to: data.to,
+      promotion: Boolean(data.promotion),
+      enPassant: Boolean(data.enPassant),
+    };
+    applyingNetworkMove = true;
+    try {
+      const alternatives = collectMoves();
+      await performMove(move, game.getState().turn, alternatives);
+    } finally {
+      applyingNetworkMove = false;
+    }
+  }
+
+  function setupNetworkHandlers() {
+    network.on("status", (text) => setNetStatus(text, false));
+    network.on("error", (text) => setNetStatus(text, true));
+    network.on("ready", ({ roomCode }) => {
+      netCodeDisplay.hidden = false;
+      netCodeDisplay.textContent = roomCode;
+      setNetStatus("Отправь код другу и жди подключения", false);
+    });
+    network.on("connected", ({ myColor: color }) => {
+      setNetStatus("Друг подключился! Начинаем…", false);
+      startGame("network", { myColor: color });
+    });
+    network.on("move", (data) => {
+      onNetworkMove(data);
+    });
+    network.on("closed", () => {
+      if (playMode === "network" && !boardScreen.hidden) {
+        statusEl.textContent = "Соперник отключился";
+      }
+      setNetStatus("Связь разорвана", true);
+    });
+  }
+
+
   loadDifficulty();
   loadPieceStyle();
   buildLevelUI();
   buildStyleUI();
   loadStylePanelOpen();
 
+  setupNetworkHandlers();
+
   btnPlay.addEventListener("click", showMode);
   btnModeBack.addEventListener("click", showHome);
   btnModeBot.addEventListener("click", showDifficulty);
-  btnModeHotseat.addEventListener("click", () => startGame(false));
-  btnDiffStart.addEventListener("click", () => startGame(true));
+  btnModeHotseat.addEventListener("click", () => startGame("hotseat"));
+  btnModeNetwork.addEventListener("click", showNetwork);
+  btnDiffStart.addEventListener("click", () => startGame("bot"));
   btnDiffBack.addEventListener("click", showMode);
+  btnNetBack.addEventListener("click", () => {
+    disconnectNetwork();
+    showMode();
+  });
+  btnNetCreate.addEventListener("click", async () => {
+    setNetStatus("Создаём комнату…", false);
+    try {
+      await network.createRoom();
+    } catch (err) {
+      setNetStatus(err.message || "Ошибка", true);
+    }
+  });
+  btnNetJoin.addEventListener("click", async () => {
+    setNetStatus("Подключаемся…", false);
+    try {
+      await network.joinRoom(netCodeInput.value);
+    } catch (err) {
+      setNetStatus(err.message || "Ошибка", true);
+    }
+  });
+  netCodeInput.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") btnNetJoin.click();
+  });
   btnBack.addEventListener("click", () => {
-    if (vsBot) showDifficulty();
+    if (playMode === "network") {
+      disconnectNetwork();
+      showNetwork();
+      return;
+    }
+    if (playMode === "bot") showDifficulty();
     else showMode();
   });
   btnTeacher.addEventListener("click", toggleTeacher);
