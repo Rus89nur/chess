@@ -1,17 +1,30 @@
 (function () {
   "use strict";
 
-  const PIECE_GLYPH = {
-    k: "♚",
-    q: "♛",
-    r: "♜",
-    b: "♝",
-    n: "♞",
-    p: "♟",
+  const STYLES = {
+    classic: {
+      id: "classic",
+      title: "Классический",
+      glyphs: { k: "♚", q: "♛", r: "♜", b: "♝", n: "♞", p: "♟" },
+    },
+    military: {
+      id: "military",
+      title: "Военный",
+      glyphs: {
+        k: "🤴",
+        q: "👸",
+        r: "🏰",
+        b: "🛡️",
+        n: "🐴",
+        p: "🪖",
+      },
+    },
   };
 
   const ANIM_MS = 280;
+  const FALL_MS = 700;
   const LEVEL_KEY = "chess-bot-level";
+  const STYLE_KEY = "chess-piece-style";
 
   const home = document.getElementById("screen-home");
   const modeScreen = document.getElementById("screen-mode");
@@ -36,6 +49,7 @@
   const boardMeta = document.querySelector(".board-meta");
   const infoLink = document.getElementById("info-link");
   const infoPopover = document.getElementById("info-popover");
+  const styleOptions = document.getElementById("style-options");
 
   let game = null;
   let selected = null;
@@ -47,6 +61,58 @@
   let difficulty = 3;
   let vsBot = true;
   let mateEffect = null;
+  let pieceStyle = "classic";
+
+
+  function currentGlyphs() {
+    return (STYLES[pieceStyle] || STYLES.classic).glyphs;
+  }
+
+  function glyphFor(piece) {
+    if (!piece) return "";
+    return currentGlyphs()[piece.type] || "";
+  }
+
+  function applyPieceStyle() {
+    document.body.classList.toggle("piece-style-military", pieceStyle === "military");
+    document.body.classList.toggle("piece-style-classic", pieceStyle === "classic");
+    styleOptions.querySelectorAll(".style-btn").forEach((btn) => {
+      const on = btn.dataset.style === pieceStyle;
+      btn.classList.toggle("is-on", on);
+      btn.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+    if (game) renderBoard();
+  }
+
+  function savePieceStyle(id) {
+    if (!STYLES[id]) return;
+    pieceStyle = id;
+    localStorage.setItem(STYLE_KEY, id);
+    applyPieceStyle();
+  }
+
+  function loadPieceStyle() {
+    const raw = localStorage.getItem(STYLE_KEY);
+    if (raw && STYLES[raw]) pieceStyle = raw;
+  }
+
+  function buildStyleUI() {
+    styleOptions.replaceChildren();
+    Object.values(STYLES).forEach((style) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "style-btn";
+      btn.dataset.style = style.id;
+      btn.textContent = style.title;
+      btn.addEventListener("click", () => savePieceStyle(style.id));
+      styleOptions.appendChild(btn);
+    });
+    applyPieceStyle();
+  }
+
+  function wait(ms) {
+    return new Promise((resolve) => setTimeout(resolve, ms));
+  }
 
   function loadDifficulty() {
     const raw = Number(localStorage.getItem(LEVEL_KEY));
@@ -292,7 +358,7 @@
         if (piece) {
           const span = document.createElement("span");
           span.className = "piece " + (piece.color === "w" ? "white" : "black");
-          span.textContent = PIECE_GLYPH[piece.type] || "";
+          span.textContent = glyphFor(piece) || "";
           if (
             mateEffect &&
             piece.type === "k" &&
@@ -337,7 +403,7 @@
       const toBox = toSquare.getBoundingClientRect();
       const fly = document.createElement("div");
       fly.className = "fly-piece " + (piece.color === "w" ? "white" : "black");
-      fly.textContent = PIECE_GLYPH[piece.type] || "";
+      fly.textContent = glyphFor(piece) || "";
       fly.style.left = fromBox.left + "px";
       fly.style.top = fromBox.top + "px";
       fly.style.width = fromBox.width + "px";
@@ -365,6 +431,24 @@
     });
   }
 
+
+  function animateCaptureFall(squarePos, capturedPiece) {
+    return new Promise((resolve) => {
+      const square = squareEl(squarePos.r, squarePos.c);
+      const pieceEl = square && square.querySelector(".piece");
+      if (!square || !pieceEl || !capturedPiece) {
+        resolve();
+        return;
+      }
+
+      pieceEl.classList.add("piece-falling");
+      setTimeout(() => {
+        pieceEl.classList.add("animating");
+        resolve();
+      }, FALL_MS);
+    });
+  }
+
   function reviewAndShow(before, move, side, alternatives) {
     if (!teacherOn) return;
     const after = game.getState();
@@ -384,9 +468,21 @@
     const before = game.getState();
     const piece = before.board[move.from.r][move.from.c];
     const alts = alternatives || collectMoves();
+    let captured = before.board[move.to.r][move.to.c];
+    let captureSquare = { r: move.to.r, c: move.to.c };
+    if (move.enPassant) {
+      captureSquare = {
+        r: piece.color === "w" ? move.to.r + 1 : move.to.r - 1,
+        c: move.to.c,
+      };
+      captured = before.board[captureSquare.r][captureSquare.c];
+    }
     busy = true;
     clearSelection();
     renderBoard();
+    if (captured) {
+      await animateCaptureFall(captureSquare, captured);
+    }
     await animatePiece(move.from, move.to, piece);
 
     const result = game.move(move.from, move.to, "q");
@@ -507,7 +603,9 @@
   }
 
   loadDifficulty();
+  loadPieceStyle();
   buildLevelUI();
+  buildStyleUI();
 
   btnPlay.addEventListener("click", showMode);
   btnModeBack.addEventListener("click", showHome);
