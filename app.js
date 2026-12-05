@@ -1,7 +1,6 @@
 (function () {
   "use strict";
 
-  // Залитые глифы для обеих сторон — цвет задаёт CSS.
   const PIECE_GLYPH = {
     k: "♚",
     q: "♛",
@@ -12,6 +11,7 @@
   };
 
   const PIECE_VALUE = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
+  const ANIM_MS = 280;
 
   const home = document.getElementById("screen-home");
   const boardScreen = document.getElementById("screen-board");
@@ -19,12 +19,18 @@
   const statusEl = document.getElementById("board-status");
   const btnPlay = document.getElementById("btn-play");
   const btnBack = document.getElementById("btn-back");
+  const btnTeacher = document.getElementById("btn-teacher");
+  const teacherPanel = document.getElementById("teacher-panel");
+  const teacherText = document.getElementById("teacher-text");
+  const teacherHint = document.getElementById("teacher-hint");
 
   let game = null;
   let selected = null;
   let legalTargets = [];
+  let lastMove = null;
   let botTimer = null;
   let busy = false;
+  let teacherOn = false;
 
   function showHome() {
     clearBotTimer();
@@ -42,6 +48,10 @@
       clearTimeout(botTimer);
       botTimer = null;
     }
+  }
+
+  function squareEl(r, c) {
+    return boardEl.querySelector(`[data-r="${r}"][data-c="${c}"]`);
   }
 
   function collectMoves() {
@@ -68,6 +78,22 @@
     return "Ваш ход";
   }
 
+  function setTeacherComment(review) {
+    if (!teacherOn) return;
+    teacherText.innerHTML = "";
+    if (review) {
+      const grade = document.createElement("span");
+      grade.className = "teacher-grade " + review.grade;
+      grade.textContent = review.gradeLabel;
+      teacherText.appendChild(grade);
+      teacherText.appendChild(document.createTextNode(review.text));
+      teacherHint.textContent = review.hint || "";
+    } else {
+      teacherText.textContent = "Жду ход — оценю и коротко объясню.";
+      teacherHint.textContent = "";
+    }
+  }
+
   function renderBoard() {
     const state = game.getState();
     statusEl.textContent = statusText(state);
@@ -87,6 +113,13 @@
         if (selected && selected.r === r && selected.c === c) {
           classes.push("selected");
         }
+        if (
+          lastMove &&
+          ((lastMove.from.r === r && lastMove.from.c === c) ||
+            (lastMove.to.r === r && lastMove.to.c === c))
+        ) {
+          classes.push("last-move");
+        }
         if (targetKeys.has(key)) {
           classes.push("movable");
           if (piece) classes.push("has-piece");
@@ -101,10 +134,6 @@
           const span = document.createElement("span");
           span.className = "piece " + (piece.color === "w" ? "white" : "black");
           span.textContent = PIECE_GLYPH[piece.type] || "";
-          span.setAttribute(
-            "aria-label",
-            (piece.color === "w" ? "белая " : "чёрная ") + piece.type
-          );
           square.appendChild(span);
         }
 
@@ -119,12 +148,80 @@
     legalTargets = [];
   }
 
-  function applyPlayerMove(from, to) {
-    const result = game.move(from, to, "q");
-    if (!result || result === false) return false;
-    if (result.needsPromotion) {
-      return game.move(from, to, "q");
+  function animatePiece(from, to, piece) {
+    return new Promise((resolve) => {
+      const fromSquare = squareEl(from.r, from.c);
+      const toSquare = squareEl(to.r, to.c);
+      if (!fromSquare || !toSquare || !piece) {
+        resolve();
+        return;
+      }
+
+      const fromPiece = fromSquare.querySelector(".piece");
+      if (fromPiece) fromPiece.classList.add("animating");
+
+      const fromBox = fromSquare.getBoundingClientRect();
+      const toBox = toSquare.getBoundingClientRect();
+      const fly = document.createElement("div");
+      fly.className = "fly-piece " + (piece.color === "w" ? "white" : "black");
+      fly.textContent = PIECE_GLYPH[piece.type] || "";
+      fly.style.left = fromBox.left + "px";
+      fly.style.top = fromBox.top + "px";
+      fly.style.width = fromBox.width + "px";
+      fly.style.height = fromBox.height + "px";
+      fly.style.display = "grid";
+      fly.style.placeItems = "center";
+      fly.style.fontSize = getComputedStyle(fromSquare).fontSize;
+      document.body.appendChild(fly);
+
+      const dx = toBox.left - fromBox.left;
+      const dy = toBox.top - fromBox.top;
+
+      requestAnimationFrame(() => {
+        fly.style.transform = "translate(" + dx + "px, " + dy + "px)";
+      });
+
+      const done = () => {
+        fly.remove();
+        resolve();
+      };
+      fly.addEventListener("transitionend", done, { once: true });
+      setTimeout(done, ANIM_MS + 80);
+    });
+  }
+
+  function reviewAndShow(before, move, side) {
+    if (!teacherOn) return;
+    const after = game.getState();
+    const review = ChessTeacher.commentMove({
+      before,
+      after,
+      move,
+      side,
+      game,
+    });
+    setTeacherComment(review);
+  }
+
+  async function performMove(move, side) {
+    const before = game.getState();
+    const piece = before.board[move.from.r][move.from.c];
+    busy = true;
+    clearSelection();
+    renderBoard();
+    await animatePiece(move.from, move.to, piece);
+
+    const result = game.move(move.from, move.to, "q");
+    if (!result || result === false) {
+      busy = false;
+      renderBoard();
+      return false;
     }
+
+    lastMove = { from: { ...move.from }, to: { ...move.to } };
+    reviewAndShow(before, move, side);
+    busy = false;
+    renderBoard();
     return result;
   }
 
@@ -155,7 +252,11 @@
   function scheduleBotMove() {
     clearBotTimer();
     const state = game.getState();
-    if (state.turn !== "b" || state.status === "checkmate" || state.status === "stalemate") {
+    if (
+      state.turn !== "b" ||
+      state.status === "checkmate" ||
+      state.status === "stalemate"
+    ) {
       busy = false;
       renderBoard();
       return;
@@ -164,7 +265,7 @@
     busy = true;
     renderBoard();
 
-    botTimer = setTimeout(() => {
+    botTimer = setTimeout(async () => {
       botTimer = null;
       const now = game.getState();
       if (now.turn !== "b") {
@@ -181,18 +282,19 @@
       }
 
       const choice = pickBotMove(moves, now.board);
-      game.move(choice.from, choice.to, "q");
-      busy = false;
-      clearSelection();
-      renderBoard();
-    }, 450);
+      await performMove(choice, "b");
+    }, 380);
   }
 
-  function onSquareClick(event) {
+  async function onSquareClick(event) {
     if (!game || busy) return;
 
     const state = game.getState();
-    if (state.turn !== "w" || state.status === "checkmate" || state.status === "stalemate") {
+    if (
+      state.turn !== "w" ||
+      state.status === "checkmate" ||
+      state.status === "stalemate"
+    ) {
       return;
     }
 
@@ -203,14 +305,8 @@
     if (selected) {
       const move = legalTargets.find((m) => m.to.r === r && m.to.c === c);
       if (move) {
-        const result = applyPlayerMove(selected, { r, c });
-        clearSelection();
-        if (result && result.ok) {
-          renderBoard();
-          scheduleBotMove();
-        } else {
-          renderBoard();
-        }
+        const result = await performMove(move, "w");
+        if (result && result.ok) scheduleBotMove();
         return;
       }
     }
@@ -226,15 +322,28 @@
     renderBoard();
   }
 
+  function toggleTeacher() {
+    teacherOn = !teacherOn;
+    btnTeacher.classList.toggle("is-on", teacherOn);
+    btnTeacher.setAttribute("aria-pressed", teacherOn ? "true" : "false");
+    teacherPanel.hidden = !teacherOn;
+    if (teacherOn) {
+      setTeacherComment(null);
+    }
+  }
+
   function startGame() {
     clearBotTimer();
     game = ChessGame.createGame();
     clearSelection();
+    lastMove = null;
     busy = false;
     renderBoard();
     showBoard();
+    if (teacherOn) setTeacherComment(null);
   }
 
   btnPlay.addEventListener("click", startGame);
   btnBack.addEventListener("click", showHome);
+  btnTeacher.addEventListener("click", toggleTeacher);
 })();
