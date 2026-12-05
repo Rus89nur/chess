@@ -720,93 +720,13 @@
       }
 
 
-      .style-panel {
-        position: fixed;
-        top: auto;
-        bottom: 52px;
-        right: 14px;
-        z-index: 20;
-        width: min(42vw, 148px);
-        padding: 0.65rem 0.7rem;
-        border-radius: 12px;
-        background: color-mix(in srgb, var(--panel) 92%, transparent);
-        border: 1px solid color-mix(in srgb, white 12%, transparent);
-        text-align: left;
-      }
-
-      .style-panel-title {
-        margin: 0 0 0.45rem;
-        color: var(--muted);
-        font-size: 0.72rem;
-        font-weight: 700;
-        letter-spacing: 0.04em;
-        text-transform: uppercase;
-      }
-
-      .style-options {
-        display: grid;
-        gap: 0.35rem;
-      }
-
-      .style-btn {
-        appearance: none;
-        width: 100%;
-        border: 1px solid color-mix(in srgb, white 14%, transparent);
-        background: color-mix(in srgb, white 8%, transparent);
-        color: var(--ink);
-        border-radius: 9px;
-        padding: 0.45rem 0.5rem;
-        font: inherit;
-        font-size: 0.82rem;
-        font-weight: 650;
-        cursor: pointer;
-        text-align: left;
-      }
-
-      .style-btn:hover {
-        background: color-mix(in srgb, white 14%, transparent);
-      }
-
-      .style-btn.is-on {
-        background: color-mix(in srgb, var(--accent) 24%, transparent);
-        border-color: color-mix(in srgb, var(--accent) 50%, transparent);
-        color: #dcfce7;
-      }
-
       .piece.piece-falling {
         animation: piece-fall 0.7s cubic-bezier(0.4, 0.05, 0.7, 1) forwards;
         transform-origin: 65% 85%;
       }
 
-
-      body.piece-style-military {
-        --light-sq: #c8e6c9;
-        --dark-sq: #2e5a3c;
-      }
-
-      body.piece-style-fantasy {
-        --light-sq: #ede7f6;
-        --dark-sq: #5e35b1;
-      }
-
-      body.piece-style-space {
-        --light-sq: #e3f2fd;
-        --dark-sq: #1a237e;
-      }
-
-      body.piece-style-ocean {
-        --light-sq: #e0f7fa;
-        --dark-sq: #00695c;
-      }
-
-      body.piece-style-military .piece,
-      body.piece-style-military .fly-piece,
-      body.piece-style-fantasy .piece,
-      body.piece-style-fantasy .fly-piece,
-      body.piece-style-space .piece,
-      body.piece-style-space .fly-piece,
-      body.piece-style-ocean .piece,
-      body.piece-style-ocean .fly-piece {
+      body.piece-style-themed .piece,
+      body.piece-style-themed .fly-piece {
         -webkit-text-stroke: 0;
         font-weight: 400;
         transform: scale(1.02);
@@ -814,35 +734,19 @@
         text-shadow: none;
       }
 
-      body.piece-style-military .piece.white,
-      body.piece-style-military .fly-piece.white,
-      body.piece-style-fantasy .piece.white,
-      body.piece-style-fantasy .fly-piece.white,
-      body.piece-style-space .piece.white,
-      body.piece-style-space .fly-piece.white,
-      body.piece-style-ocean .piece.white,
-      body.piece-style-ocean .fly-piece.white {
+      body.piece-style-themed .piece.white,
+      body.piece-style-themed .fly-piece.white {
         filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.35)) saturate(1.05);
       }
 
-      body.piece-style-military .piece.black,
-      body.piece-style-military .fly-piece.black,
-      body.piece-style-fantasy .piece.black,
-      body.piece-style-fantasy .fly-piece.black,
-      body.piece-style-space .piece.black,
-      body.piece-style-space .fly-piece.black,
-      body.piece-style-ocean .piece.black,
-      body.piece-style-ocean .fly-piece.black {
+      body.piece-style-themed .piece.black,
+      body.piece-style-themed .fly-piece.black {
         filter: brightness(0.62) contrast(1.15) drop-shadow(0 1px 1px rgba(0, 0, 0, 0.45));
       }
 
-      body.piece-style-military .square,
-      body.piece-style-fantasy .square,
-      body.piece-style-space .square,
-      body.piece-style-ocean .square {
+      body.piece-style-themed .square {
         font-size: clamp(1.7rem, 7.5vw, 3.6rem);
       }
-
 
       .style-toggle {
         position: fixed;
@@ -869,18 +773,106 @@
       }
 
       .style-panel {
+        position: fixed;
         top: auto;
         bottom: 52px;
         right: 14px;
+        z-index: 20;
+        width: min(92vw, 360px);
+        max-height: min(72vh, 520px);
+        overflow: auto;
+        padding: 0.75rem;
+        border-radius: 14px;
+        background: color-mix(in srgb, var(--panel) 92%, transparent);
+        border: 1px solid color-mix(in srgb, white 12%, transparent);
+        text-align: left;
+        display: grid;
+        grid-template-columns: minmax(110px, 1fr) minmax(140px, 1.15fr);
+        gap: 0.75rem;
+        align-items: start;
       }
 
       .style-panel.is-collapsed {
         display: none !important;
       }
 
+      .style-panel-main {
+        min-width: 0;
+      }
 
-      .style-panel {
-        width: min(48vw, 168px);
+      .style-panel-title,
+      .style-legend-title {
+        margin: 0 0 0.45rem;
+        color: var(--muted);
+        font-size: 0.72rem;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+      }
+
+      .style-options {
+        display: grid;
+        gap: 0.3rem;
+        max-height: min(42vh, 280px);
+        overflow: auto;
+        padding-right: 0.15rem;
+      }
+
+      .style-btn {
+        appearance: none;
+        width: 100%;
+        border: 1px solid color-mix(in srgb, white 14%, transparent);
+        background: color-mix(in srgb, white 8%, transparent);
+        color: var(--ink);
+        border-radius: 9px;
+        padding: 0.4rem 0.5rem;
+        font: inherit;
+        font-size: 0.8rem;
+        font-weight: 650;
+        cursor: pointer;
+        text-align: left;
+      }
+
+      .style-btn:hover {
+        background: color-mix(in srgb, white 14%, transparent);
+      }
+
+      .style-btn.is-on {
+        background: color-mix(in srgb, var(--accent) 24%, transparent);
+        border-color: color-mix(in srgb, var(--accent) 50%, transparent);
+        color: #dcfce7;
+      }
+
+      .style-legend {
+        min-width: 0;
+        padding: 0.55rem 0.6rem;
+        border-radius: 10px;
+        background: color-mix(in srgb, white 6%, transparent);
+        border: 1px solid color-mix(in srgb, white 10%, transparent);
+      }
+
+      .style-legend-row {
+        display: grid;
+        grid-template-columns: 1.6rem 1fr;
+        gap: 0.4rem;
+        align-items: center;
+        margin-top: 0.28rem;
+      }
+
+      .style-legend-row:first-of-type {
+        margin-top: 0.1rem;
+      }
+
+      .style-legend-icon {
+        font-size: 1.05rem;
+        line-height: 1;
+        text-align: center;
+      }
+
+      .style-legend-text {
+        color: #e2e8f0;
+        font-size: 0.78rem;
+        line-height: 1.25;
       }
 
       .style-preview {
@@ -899,7 +891,7 @@
       .style-preview .pq {
         display: grid;
         place-items: center;
-        font-size: clamp(0.85rem, 3.2vw, 1.15rem);
+        font-size: clamp(0.75rem, 2.8vw, 1rem);
         line-height: 1;
       }
 
@@ -909,31 +901,6 @@
 
       .style-preview .pq.dark {
         background: var(--preview-dark, var(--dark-sq));
-      }
-
-      .style-preview.preview-classic {
-        --preview-light: #e8edf5;
-        --preview-dark: #4a6fa5;
-      }
-
-      .style-preview.preview-military {
-        --preview-light: #c8e6c9;
-        --preview-dark: #2e5a3c;
-      }
-
-      .style-preview.preview-fantasy {
-        --preview-light: #ede7f6;
-        --preview-dark: #5e35b1;
-      }
-
-      .style-preview.preview-space {
-        --preview-light: #e3f2fd;
-        --preview-dark: #1a237e;
-      }
-
-      .style-preview.preview-ocean {
-        --preview-light: #e0f7fa;
-        --preview-dark: #00695c;
       }
 
       .style-preview .pq .picon {
@@ -953,19 +920,20 @@
         paint-order: stroke fill;
       }
 
-      .style-preview.preview-military .picon,
-      .style-preview.preview-fantasy .picon,
-      .style-preview.preview-space .picon,
-      .style-preview.preview-ocean .picon {
+      .style-preview.preview-themed .picon {
         font-weight: 400;
         -webkit-text-stroke: 0;
       }
 
-      .style-preview.preview-military .picon.black,
-      .style-preview.preview-fantasy .picon.black,
-      .style-preview.preview-space .picon.black,
-      .style-preview.preview-ocean .picon.black {
+      .style-preview.preview-themed .picon.black {
         filter: brightness(0.62) contrast(1.15);
+      }
+
+      @media (max-width: 420px) {
+        .style-panel {
+          width: min(94vw, 340px);
+          grid-template-columns: 1fr;
+        }
       }
 
 
@@ -1298,7 +1266,7 @@
     </style>
   </head>
   <body>
-    <p class="version" id="app-version">v1.5.2</p>
+    <p class="version" id="app-version">v1.6.0</p>
     
     <button type="button" class="account-btn" id="account-btn">аккаунт</button>
     <div class="account-modal" id="account-modal" hidden>
@@ -1359,9 +1327,12 @@
     </div>
     <button type="button" class="style-toggle" id="style-toggle" aria-expanded="true" aria-controls="style-panel">стиль</button>
     <aside class="style-panel" id="style-panel" aria-label="Стиль фигур">
-      <p class="style-panel-title">Стиль</p>
-      <div class="style-options" id="style-options"></div>
-      <div class="style-preview" id="style-preview" aria-hidden="true"></div>
+      <div class="style-panel-main">
+        <p class="style-panel-title">Стиль</p>
+        <div class="style-options" id="style-options"></div>
+        <div class="style-preview" id="style-preview" aria-hidden="true"></div>
+      </div>
+      <div class="style-legend" id="style-legend" aria-label="Справка по фигурам"></div>
     </aside>
 
     <section id="screen-home" class="screen" aria-label="Стартовый экран">
@@ -1470,12 +1441,12 @@
     </section>
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.5/peerjs.min.js"></script>
-    <script src="accounts.js?v=1.5.2"></script>
-    <script src="chess.js?v=1.5.2"></script>
-    <script src="network.js?v=1.5.2"></script>
-    <script src="celebrate.js?v=1.5.2"></script>
-    <script src="bot.js?v=1.5.2"></script>
-    <script src="teacher.js?v=1.5.2"></script>
-    <script src="app.js?v=1.5.2"></script>
+    <script src="accounts.js?v=1.6.0"></script>
+    <script src="chess.js?v=1.6.0"></script>
+    <script src="network.js?v=1.6.0"></script>
+    <script src="celebrate.js?v=1.6.0"></script>
+    <script src="bot.js?v=1.6.0"></script>
+    <script src="teacher.js?v=1.6.0"></script>
+    <script src="app.js?v=1.6.0"></script>
   </body>
 </html>

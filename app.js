@@ -1,58 +1,156 @@
 (function () {
   "use strict";
 
+  const PIECE_NAMES = {
+    k: "король",
+    q: "ферзь",
+    r: "ладья",
+    b: "слон",
+    n: "конь",
+    p: "пешка",
+  };
+  const PIECE_ORDER = ["k", "q", "r", "b", "n", "p"];
+
   const STYLES = {
     classic: {
       id: "classic",
       title: "Классический",
+      themed: false,
+      board: { light: "#e8edf5", dark: "#4a6fa5" },
       glyphs: { k: "♚", q: "♛", r: "♜", b: "♝", n: "♞", p: "♟" },
+      hints: {
+        k: "король",
+        q: "ферзь",
+        r: "ладья",
+        b: "слон",
+        n: "конь",
+        p: "пешка",
+      },
     },
     military: {
       id: "military",
       title: "Военный",
-      glyphs: {
-        k: "🤴",
-        q: "👸",
-        r: "🏰",
-        b: "🪖",
-        n: "🐴",
-        p: "💂",
+      board: { light: "#c8e6c9", dark: "#2e5a3c" },
+      glyphs: { k: "🤴", q: "👸", r: "🏰", b: "🪖", n: "🐴", p: "💂" },
+      hints: {
+        k: "принц",
+        q: "принцесса",
+        r: "крепость",
+        b: "шлем",
+        n: "лошадь",
+        p: "гвардеец",
       },
     },
     fantasy: {
       id: "fantasy",
       title: "Фэнтези",
-      glyphs: {
-        k: "🧙",
-        q: "🧝",
-        r: "🏯",
-        b: "🔮",
-        n: "🐉",
-        p: "⚔️",
+      board: { light: "#ede7f6", dark: "#5e35b1" },
+      glyphs: { k: "🧙", q: "🧝", r: "🏯", b: "🔮", n: "🐉", p: "⚔️" },
+      hints: {
+        k: "маг",
+        q: "эльф",
+        r: "замок",
+        b: "шар",
+        n: "дракон",
+        p: "меч",
       },
     },
     space: {
       id: "space",
       title: "Космос",
-      glyphs: {
-        k: "🛸",
-        q: "👽",
-        r: "🛰️",
-        b: "🚀",
-        n: "☄️",
-        p: "⭐",
+      board: { light: "#e3f2fd", dark: "#1a237e" },
+      glyphs: { k: "🛸", q: "👽", r: "🛰️", b: "🚀", n: "☄️", p: "⭐" },
+      hints: {
+        k: "тарелка",
+        q: "пришелец",
+        r: "спутник",
+        b: "ракета",
+        n: "комета",
+        p: "звезда",
       },
     },
     ocean: {
       id: "ocean",
       title: "Океан",
-      glyphs: {
-        k: "🐋",
-        q: "🧜",
-        r: "🪸",
-        b: "🐙",
-        n: "🐬",
-        p: "🐟",
+      board: { light: "#e0f7fa", dark: "#00695c" },
+      glyphs: { k: "🐋", q: "🧜", r: "🪸", b: "🐙", n: "🐬", p: "🐟" },
+      hints: {
+        k: "кит",
+        q: "русалка",
+        r: "коралл",
+        b: "осьминог",
+        n: "дельфин",
+        p: "рыба",
+      },
+    },
+    sweets: {
+      id: "sweets",
+      title: "Сладости",
+      board: { light: "#ffe0f0", dark: "#ad1457" },
+      glyphs: { k: "🍰", q: "🧁", r: "🍫", b: "🍪", n: "🍩", p: "🍬" },
+      hints: {
+        k: "торт",
+        q: "кекс",
+        r: "шоколад",
+        b: "печенье",
+        n: "пончик",
+        p: "конфета",
+      },
+    },
+    zoo: {
+      id: "zoo",
+      title: "Зоопарк",
+      board: { light: "#fff3e0", dark: "#ef6c00" },
+      glyphs: { k: "🦁", q: "🐯", r: "🐘", b: "🦒", n: "🦓", p: "🐰" },
+      hints: {
+        k: "лев",
+        q: "тигр",
+        r: "слон",
+        b: "жираф",
+        n: "зебра",
+        p: "кролик",
+      },
+    },
+    sports: {
+      id: "sports",
+      title: "Спорт",
+      board: { light: "#e8f5e9", dark: "#2e7d32" },
+      glyphs: { k: "🏆", q: "🥇", r: "🥅", b: "🏀", n: "⚽", p: "🎾" },
+      hints: {
+        k: "кубок",
+        q: "медаль",
+        r: "ворота",
+        b: "мяч",
+        n: "футбол",
+        p: "теннис",
+      },
+    },
+    robots: {
+      id: "robots",
+      title: "Роботы",
+      board: { light: "#eceff1", dark: "#455a64" },
+      glyphs: { k: "🤖", q: "💻", r: "🖥️", b: "⚙️", n: "🚗", p: "🔋" },
+      hints: {
+        k: "робот",
+        q: "ноутбук",
+        r: "монитор",
+        b: "шестерёнка",
+        n: "машина",
+        p: "батарея",
+      },
+    },
+    farm: {
+      id: "farm",
+      title: "Ферма",
+      board: { light: "#f1f8e9", dark: "#558b2f" },
+      glyphs: { k: "👨‍🌾", q: "👩‍🌾", r: "🏠", b: "🌾", n: "🐄", p: "🐣" },
+      hints: {
+        k: "фермер",
+        q: "фермерша",
+        r: "дом",
+        b: "колос",
+        n: "корова",
+        p: "цыплёнок",
       },
     },
   };
@@ -105,6 +203,7 @@
   const stylePanel = document.getElementById("style-panel");
   const styleToggle = document.getElementById("style-toggle");
   const stylePreview = document.getElementById("style-preview");
+  const styleLegend = document.getElementById("style-legend");
   const accountBtn = document.getElementById("account-btn");
   const accountModal = document.getElementById("account-modal");
   const accountNote = document.getElementById("account-note");
@@ -341,7 +440,7 @@
     const id = styleId || activeStyleId();
     const style = STYLES[id] || STYLES.classic;
     const glyphs = style.glyphs;
-    // мини-поле 4x4: чёрные сверху, белые снизу
+    const board = style.board || STYLES.classic.board;
     const rows = [
       [
         { t: "r", c: "b" },
@@ -369,7 +468,10 @@
       ],
     ];
 
-    stylePreview.className = "style-preview preview-" + id;
+    stylePreview.className =
+      "style-preview" + (style.themed === false ? " preview-classic" : " preview-themed");
+    stylePreview.style.setProperty("--preview-light", board.light);
+    stylePreview.style.setProperty("--preview-dark", board.dark);
     stylePreview.replaceChildren();
     rows.forEach((row, r) => {
       row.forEach((cell, c) => {
@@ -384,17 +486,54 @@
     });
   }
 
+  function renderStyleLegend(styleId) {
+    if (!styleLegend) return;
+    const style = STYLES[styleId || activeStyleId()] || STYLES.classic;
+    styleLegend.replaceChildren();
+    const title = document.createElement("p");
+    title.className = "style-legend-title";
+    title.textContent = "Справка";
+    styleLegend.appendChild(title);
+
+    PIECE_ORDER.forEach((key) => {
+      const row = document.createElement("div");
+      row.className = "style-legend-row";
+
+      const icon = document.createElement("span");
+      icon.className = "style-legend-icon";
+      icon.textContent = style.glyphs[key] || "";
+
+      const text = document.createElement("span");
+      text.className = "style-legend-text";
+      const hint = (style.hints && style.hints[key]) || "";
+      const piece = PIECE_NAMES[key];
+      text.textContent =
+        style.themed === false || hint === piece
+          ? "это " + piece
+          : hint + " — это " + piece;
+
+      row.appendChild(icon);
+      row.appendChild(text);
+      styleLegend.appendChild(row);
+    });
+  }
+
   function applyPieceStyle() {
     const id = activeStyleId();
-    Object.keys(STYLES).forEach((styleId) => {
-      document.body.classList.toggle("piece-style-" + styleId, id === styleId);
-    });
+    const style = STYLES[id] || STYLES.classic;
+    const board = style.board || STYLES.classic.board;
+
+    document.body.classList.toggle("piece-style-themed", style.themed !== false);
+    document.body.style.setProperty("--light-sq", board.light);
+    document.body.style.setProperty("--dark-sq", board.dark);
+
     styleOptions.querySelectorAll(".style-btn").forEach((btn) => {
       const on = btn.dataset.style === pieceStyle;
       btn.classList.toggle("is-on", on);
       btn.setAttribute("aria-pressed", on ? "true" : "false");
     });
     renderStylePreview(id);
+    renderStyleLegend(id);
     if (game) renderBoard();
   }
 
