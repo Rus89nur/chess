@@ -1225,112 +1225,10 @@
       }
 
 
-      .incoming-btn {
-        position: fixed;
-        top: 12px;
-        right: 220px;
-        z-index: 20;
-        appearance: none;
-        border: 1px solid color-mix(in srgb, white 14%, transparent);
-        background: color-mix(in srgb, white 8%, transparent);
-        color: var(--ink);
-        border-radius: 999px;
-        padding: 0.35rem 0.75rem;
-        font: inherit;
-        font-size: 0.82rem;
-        font-weight: 700;
-        cursor: pointer;
-      }
-      .incoming-btn[hidden] { display: none !important; }
-      .incoming-btn.has-new {
-        border-color: color-mix(in srgb, #fbbf24 55%, transparent);
-        background: color-mix(in srgb, #fbbf24 22%, transparent);
-      }
-      .incoming-badge {
-        display: inline-block;
-        min-width: 1.1rem;
-        margin-left: 0.25rem;
-        padding: 0 0.28rem;
-        border-radius: 999px;
-        background: #f59e0b;
-        color: #111;
-        font-size: 0.72rem;
-        font-weight: 800;
-        text-align: center;
-      }
 
-      .match-list, .friend-list, .incoming-list {
-        display: grid;
-        gap: 0.45rem;
-        margin: 0.75rem 0 0;
-        max-height: 220px;
-        overflow: auto;
-        text-align: left;
-      }
-      .match-item, .friend-item, .incoming-item {
-        display: grid;
-        gap: 0.2rem;
-        padding: 0.55rem 0.65rem;
-        border-radius: 10px;
-        background: color-mix(in srgb, white 7%, transparent);
-        border: 1px solid color-mix(in srgb, white 10%, transparent);
-      }
-      .match-item button, .friend-item .friend-actions, .incoming-item .incoming-actions {
-        margin-top: 0.25rem;
-      }
-      .match-item-title, .friend-item-title {
-        font-weight: 700;
-        font-size: 0.92rem;
-      }
-      .match-item-meta, .muted-line {
-        color: var(--muted);
-        font-size: 0.78rem;
-      }
-      .result-win { color: #86efac; }
-      .result-loss { color: #fca5a5; }
-      .result-draw { color: #fde68a; }
 
-      .btn-mode-lg.friend {
-        background: color-mix(in srgb, #34d399 26%, transparent);
-        border: 1px solid color-mix(in srgb, #34d399 48%, transparent);
-        color: #d1fae5;
-      }
-      .btn-mode-lg.friend:hover {
-        background: color-mix(in srgb, #34d399 38%, transparent);
-      }
 
-      #screen-friends {
-        width: min(92vw, 440px);
-        padding: 2rem 1.5rem;
-        text-align: center;
-        background: color-mix(in srgb, var(--panel) 88%, transparent);
-        border: 1px solid color-mix(in srgb, white 12%, transparent);
-        border-radius: 18px;
-      }
 
-      .challenge-modal, .profile-modal {
-        position: fixed;
-        inset: 0;
-        z-index: 40;
-        display: grid;
-        place-items: center;
-        padding: 1rem;
-        background: color-mix(in srgb, black 55%, transparent);
-      }
-      .challenge-modal[hidden], .profile-modal[hidden] {
-        display: none !important;
-      }
-      .challenge-card, .profile-card {
-        width: min(92vw, 380px);
-        padding: 1.25rem 1.2rem;
-        border-radius: 16px;
-        background: var(--panel);
-        border: 1px solid color-mix(in srgb, white 12%, transparent);
-      }
-      .challenge-card h2, .profile-card h2 {
-        margin: 0 0 0.5rem;
-        font-size: 1.15rem;
-      }
 
       .account-card {
         max-height: min(88vh, 640px);
@@ -1340,9 +1238,8 @@
     </style>
   </head>
   <body>
-    <p class="version" id="app-version">v1.4.1</p>
+    <p class="version" id="app-version">v1.5.0</p>
     
-    <button type="button" class="incoming-btn" id="incoming-btn" hidden>входящие</button>
     <button type="button" class="account-btn" id="account-btn">аккаунт</button>
     <div class="account-modal" id="account-modal" hidden>
       <div class="account-card" role="dialog" aria-labelledby="account-title">
@@ -1388,9 +1285,7 @@
         </div>
         <div id="account-user-view" hidden>
           <div class="account-stats" id="account-stats"></div>
-          <p class="account-note" style="margin-top:0.85rem">История матчей по сети</p>
-          <div class="match-list" id="match-history-list"></div>
-          <div class="account-actions" style="margin-top:0.85rem">
+          <div class="account-actions">
             <button type="button" class="btn btn-tool" id="account-logout">Выйти</button>
             <button type="button" class="btn btn-tool" id="account-cancel-user">Закрыть</button>
           </div>
@@ -1418,7 +1313,6 @@
         <button type="button" class="btn btn-mode-lg" id="btn-mode-hotseat">Играть на одном экране</button>
         <button type="button" class="btn btn-mode-lg bot" id="btn-mode-bot">Играть ботом</button>
         <button type="button" class="btn btn-mode-lg net" id="btn-mode-network">Играть по сети</button>
-        <button type="button" class="btn btn-mode-lg friend" id="btn-mode-friend">Играть с другом</button>
         <button type="button" class="btn btn-tool btn-back-small" id="btn-mode-back">Назад</button>
       </div>
     </section>
@@ -1426,7 +1320,7 @@
     
     <section id="screen-network" class="screen" hidden aria-label="Игра по сети">
       <h1 style="margin:0 0 0.75rem;font-size:clamp(1.4rem,4vw,1.8rem)">По сети</h1>
-      <p class="net-hint">Нужен аккаунт. Перед созданием комнаты выбери время на ход: своё и соперника.</p>
+      <p class="net-hint">Перед созданием комнаты выбери время на ход: своё и соперника. Друг вводит тот же код на экране «По сети».</p>
       <div class="net-actions" style="margin-top:1rem">
         <div class="net-time-box" id="net-time-box">
           <div class="net-time-row">
@@ -1465,15 +1359,6 @@
         <p class="net-status" id="net-status"></p>
         <button type="button" class="btn btn-tool btn-back-small" id="btn-net-back">Назад</button>
       </div>
-    </section>
-
-    
-    <section id="screen-friends" class="screen" hidden aria-label="Играть с другом">
-      <h1 style="margin:0 0 0.5rem;font-size:clamp(1.4rem,4vw,1.8rem)">Играть с другом</h1>
-      <p class="net-hint">Вызов можно отправить только принятому другу. Друг должен быть на сайте.</p>
-      <div class="friend-list" id="friends-list"></div>
-      <p class="net-status" id="friends-status"></p>
-      <button type="button" class="btn btn-tool btn-back-small" id="btn-friends-back" style="margin-top:0.85rem">Назад</button>
     </section>
 
     <section id="screen-difficulty" class="screen" hidden aria-label="Сложность бота">
@@ -1523,52 +1408,18 @@
         <p class="teacher-hint" id="teacher-hint"></p>
       </aside>
     </section>
-
-    <div class="incoming-modal account-modal" id="incoming-modal" hidden>
-      <div class="account-card" role="dialog" aria-label="Входящие заявки">
-        <h2>Входящие</h2>
-        <p class="account-note">Запросы в друзья от игроков, с которыми вы играли.</p>
-        <div class="incoming-list" id="incoming-list"></div>
-        <div class="account-actions">
-          <button type="button" class="btn btn-tool" id="incoming-close">Закрыть</button>
-        </div>
-      </div>
-    </div>
-
-    <div class="profile-modal" id="profile-modal" hidden>
-      <div class="profile-card" role="dialog" aria-label="Профиль игрока">
-        <h2 id="profile-title">Профиль</h2>
-        <p class="muted-line" id="profile-email"></p>
-        <p class="account-stats" id="profile-stats"></p>
-        <p class="account-error" id="profile-error"></p>
-        <div class="account-actions">
-          <button type="button" class="btn btn-play" id="profile-add-friend">Добавить в друзья</button>
-          <button type="button" class="btn btn-tool" id="profile-close">Закрыть</button>
-        </div>
-      </div>
-    </div>
-
-    <div class="challenge-modal" id="challenge-modal" hidden>
-      <div class="challenge-card" role="dialog" aria-label="Вызов">
-        <h2>Вызов на партию</h2>
-        <p class="account-note" id="challenge-text">Вас вызывают на партию.</p>
-        <div class="account-actions">
-          <button type="button" class="btn btn-play" id="challenge-accept">Принять</button>
-          <button type="button" class="btn btn-tool" id="challenge-decline">Отклонить</button>
-        </div>
       </div>
     </div>
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.5/peerjs.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@5/dist/email.min.js"></script>
-    <script src="email-config.js?v=1.4.1"></script>
-    <script src="accounts.js?v=1.4.1"></script>
-    <script src="social.js?v=1.4.1"></script>
-    <script src="chess.js?v=1.4.1"></script>
-    <script src="network.js?v=1.4.1"></script>
-    <script src="celebrate.js?v=1.4.1"></script>
-    <script src="bot.js?v=1.4.1"></script>
-    <script src="teacher.js?v=1.4.1"></script>
-    <script src="app.js?v=1.4.1"></script>
+    <script src="email-config.js?v=1.5.0"></script>
+    <script src="accounts.js?v=1.5.0"></script>
+    <script src="chess.js?v=1.5.0"></script>
+    <script src="network.js?v=1.5.0"></script>
+    <script src="celebrate.js?v=1.5.0"></script>
+    <script src="bot.js?v=1.5.0"></script>
+    <script src="teacher.js?v=1.5.0"></script>
+    <script src="app.js?v=1.5.0"></script>
   </body>
 </html>

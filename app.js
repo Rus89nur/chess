@@ -91,27 +91,6 @@
   const regPassword = document.getElementById("reg-password");
   const regPassword2 = document.getElementById("reg-password2");
   const regFinish = document.getElementById("reg-finish");
-  const matchHistoryList = document.getElementById("match-history-list");
-  const incomingBtn = document.getElementById("incoming-btn");
-  const incomingModal = document.getElementById("incoming-modal");
-  const incomingList = document.getElementById("incoming-list");
-  const incomingClose = document.getElementById("incoming-close");
-  const profileModal = document.getElementById("profile-modal");
-  const profileTitle = document.getElementById("profile-title");
-  const profileEmail = document.getElementById("profile-email");
-  const profileStats = document.getElementById("profile-stats");
-  const profileError = document.getElementById("profile-error");
-  const profileAddFriend = document.getElementById("profile-add-friend");
-  const profileClose = document.getElementById("profile-close");
-  const challengeModal = document.getElementById("challenge-modal");
-  const challengeText = document.getElementById("challenge-text");
-  const challengeAccept = document.getElementById("challenge-accept");
-  const challengeDecline = document.getElementById("challenge-decline");
-  const btnModeFriend = document.getElementById("btn-mode-friend");
-  const friendsScreen = document.getElementById("screen-friends");
-  const friendsList = document.getElementById("friends-list");
-  const friendsStatus = document.getElementById("friends-status");
-  const btnFriendsBack = document.getElementById("btn-friends-back");
 
   let game = null;
   let selected = null;
@@ -125,11 +104,7 @@
   let playMode = "bot"; // bot | hotseat | network
   let myColor = null; // w | b | null
   let network = ChessNetwork.createNetwork();
-  let social = ChessSocial.createSocial();
   let applyingNetworkMove = false;
-  let networkOpponentEmail = null;
-  let profileViewEmail = null;
-  let pendingChallenge = null;
   let clockTimer = null;
   let clockEndsAt = 0;
   let perMove = { w: 60, b: 60 };
@@ -146,42 +121,17 @@
     if (!user) {
       accountBtn.textContent = "аккаунт";
       accountBtn.title = "Войти по почте";
-      if (incomingBtn) incomingBtn.hidden = true;
       return;
     }
-    accountBtn.textContent = ChessAccounts.displayName(user.email);
+    accountBtn.textContent = user.email.split("@")[0] || user.email;
     accountBtn.title = user.email + " · " + (user.progress.wins || 0) + " побед";
-    refreshIncomingButton();
-  }
-
-  function refreshIncomingButton() {
-    if (!incomingBtn) return;
-    const user = ChessAccounts.currentUser();
-    if (!user) {
-      incomingBtn.hidden = true;
-      return;
-    }
-    const n = ChessAccounts.getIncomingRequests().length;
-    incomingBtn.hidden = false;
-    incomingBtn.classList.toggle("has-new", n > 0);
-    incomingBtn.innerHTML =
-      "входящие" +
-      (n > 0 ? '<span class="incoming-badge">' + n + "</span>" : "");
-  }
-
-  function requireAccount(message) {
-    if (ChessAccounts.currentUser()) return true;
-    openAccountModal();
-    accountNote.textContent =
-      message || "Для игры по сети нужен аккаунт. Войдите или создайте.";
-    return false;
   }
 
   function showLoginPanel() {
     accountLoginPanel.hidden = false;
     accountRegisterPanel.hidden = true;
     accountNote.textContent =
-      "Войдите по почте, чтобы сохранять прогресс и играть по сети.";
+      "Войдите по почте, чтобы сохранять прогресс на этом устройстве.";
     accountError.textContent = "";
     if (regError) regError.textContent = "";
   }
@@ -194,55 +144,6 @@
     if (accountEmail.value && regEmail && !regEmail.value) {
       regEmail.value = accountEmail.value;
     }
-  }
-
-  function resultLabel(result) {
-    if (result === "win") return '<span class="result-win">победа</span>';
-    if (result === "loss") return '<span class="result-loss">поражение</span>';
-    return '<span class="result-draw">ничья</span>';
-  }
-
-  function formatMatchTime(at) {
-    try {
-      return new Date(at).toLocaleString("ru-RU", {
-        day: "2-digit",
-        month: "2-digit",
-        hour: "2-digit",
-        minute: "2-digit",
-      });
-    } catch (_) {
-      return "";
-    }
-  }
-
-  function renderMatchHistory() {
-    if (!matchHistoryList) return;
-    matchHistoryList.innerHTML = "";
-    const history = ChessAccounts.getMatchHistory();
-    if (!history.length) {
-      matchHistoryList.innerHTML =
-        '<p class="muted-line">Пока нет сетевых партий. Сыграйте по сети — соперник появится здесь.</p>';
-      return;
-    }
-    history.forEach((item) => {
-      const row = document.createElement("div");
-      row.className = "match-item";
-      row.innerHTML =
-        '<div class="match-item-title">' +
-        ChessAccounts.displayName(item.opponentEmail) +
-        "</div><div class=\"match-item-meta\">" +
-        resultLabel(item.result) +
-        " · " +
-        formatMatchTime(item.at) +
-        "</div>";
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "btn btn-tool";
-      btn.textContent = "Профиль";
-      btn.addEventListener("click", () => openOpponentProfile(item.opponentEmail));
-      row.appendChild(btn);
-      matchHistoryList.appendChild(row);
-    });
   }
 
   function renderAccountModal() {
@@ -265,10 +166,7 @@
       (p.losses || 0) +
       "</b></div><div>Ничьи: <b>" +
       (p.draws || 0) +
-      "</b></div><div>Друзья: <b>" +
-      (user.social.friends.length || 0) +
       "</b></div>";
-    renderMatchHistory();
   }
 
   function openAccountModal() {
@@ -303,25 +201,6 @@
     syncLevelUI();
   }
 
-  function startSocialSession() {
-    social.start();
-    refreshIncomingButton();
-  }
-
-  function stopSocialSession() {
-    social.stop();
-    refreshIncomingButton();
-  }
-
-  // Два PeerJS сразу (профиль + комната) ломают облачный сервер — на время партии профиль глушим.
-  function pauseSocialForNetwork() {
-    social.stop();
-  }
-
-  function resumeSocialAfterNetwork() {
-    if (ChessAccounts.currentUser()) social.start();
-  }
-
   async function handleAccountLogin() {
     try {
       const user = await ChessAccounts.login(
@@ -330,7 +209,6 @@
       );
       applyAccountProgress(user);
       refreshAccountButton();
-      startSocialSession();
       renderAccountModal();
     } catch (err) {
       accountError.textContent = err.message || "Ошибка входа";
@@ -355,7 +233,6 @@
       });
       applyAccountProgress(user);
       refreshAccountButton();
-      startSocialSession();
       renderAccountModal();
       accountNote.textContent = "Аккаунт создан. Добро пожаловать!";
     } catch (err) {
@@ -364,253 +241,9 @@
   }
 
   function handleAccountLogout() {
-    stopSocialSession();
     ChessAccounts.logout();
     refreshAccountButton();
     renderAccountModal();
-  }
-
-  function openOpponentProfile(email) {
-    profileViewEmail = ChessAccounts.normalizeEmail(email);
-    const known = ChessAccounts.getKnownProfile(profileViewEmail) || {
-      email: profileViewEmail,
-      wins: 0,
-      losses: 0,
-      draws: 0,
-    };
-    profileTitle.textContent = ChessAccounts.displayName(profileViewEmail);
-    profileEmail.textContent = profileViewEmail;
-    profileStats.innerHTML =
-      "Победы: <b>" +
-      (known.wins || 0) +
-      "</b> · Поражения: <b>" +
-      (known.losses || 0) +
-      "</b> · Ничьи: <b>" +
-      (known.draws || 0) +
-      "</b>";
-    profileError.textContent = "";
-    const status = ChessAccounts.friendStatus(profileViewEmail);
-    if (status === "friends") {
-      profileAddFriend.textContent = "Уже в друзьях";
-      profileAddFriend.disabled = true;
-    } else if (status === "outgoing") {
-      profileAddFriend.textContent = "Запрос отправлен";
-      profileAddFriend.disabled = true;
-    } else if (status === "incoming") {
-      profileAddFriend.textContent = "Есть входящий запрос";
-      profileAddFriend.disabled = true;
-    } else {
-      profileAddFriend.textContent = "Добавить в друзья";
-      profileAddFriend.disabled = false;
-    }
-    profileModal.hidden = false;
-  }
-
-  function closeOpponentProfile() {
-    profileModal.hidden = true;
-    profileViewEmail = null;
-    profileError.textContent = "";
-  }
-
-  async function handleAddFriend() {
-    if (!profileViewEmail) return;
-    profileError.textContent = "";
-    try {
-      const result = await social.sendFriendRequest(profileViewEmail);
-      profileAddFriend.textContent = "Запрос отправлен";
-      profileAddFriend.disabled = true;
-      if (!result.delivered) {
-        profileError.textContent =
-          "Запрос сохранён. Он дойдёт, когда игрок будет на сайте.";
-      }
-      refreshIncomingButton();
-    } catch (err) {
-      profileError.textContent = err.message || "Не удалось отправить";
-    }
-  }
-
-  function renderIncomingList() {
-    incomingList.innerHTML = "";
-    const list = ChessAccounts.getIncomingRequests();
-    if (!list.length) {
-      incomingList.innerHTML = '<p class="muted-line">Нет входящих запросов</p>';
-      return;
-    }
-    list.forEach((req) => {
-      const row = document.createElement("div");
-      row.className = "incoming-item";
-      row.innerHTML =
-        '<div class="match-item-title">' +
-        ChessAccounts.displayName(req.from) +
-        '</div><div class="match-item-meta">' +
-        req.from +
-        "</div>";
-      const actions = document.createElement("div");
-      actions.className = "incoming-actions account-actions";
-      const accept = document.createElement("button");
-      accept.type = "button";
-      accept.className = "btn btn-play";
-      accept.textContent = "Принять";
-      accept.addEventListener("click", async () => {
-        try {
-          await social.acceptRequest(req.from);
-          renderIncomingList();
-          refreshIncomingButton();
-          if (!accountModal.hidden) renderAccountModal();
-        } catch (err) {
-          alert(err.message || "Ошибка");
-        }
-      });
-      const reject = document.createElement("button");
-      reject.type = "button";
-      reject.className = "btn btn-tool";
-      reject.textContent = "Отклонить";
-      reject.addEventListener("click", () => {
-        ChessAccounts.rejectFriendRequest(req.from);
-        renderIncomingList();
-        refreshIncomingButton();
-      });
-      actions.appendChild(accept);
-      actions.appendChild(reject);
-      row.appendChild(actions);
-      incomingList.appendChild(row);
-    });
-  }
-
-  function openIncomingModal() {
-    if (!requireAccount("Войдите, чтобы видеть входящие запросы.")) return;
-    renderIncomingList();
-    incomingModal.hidden = false;
-  }
-
-  function closeIncomingModal() {
-    incomingModal.hidden = true;
-  }
-
-  function setFriendsStatus(text, isError) {
-    if (!friendsStatus) return;
-    friendsStatus.textContent = text || "";
-    friendsStatus.classList.toggle("is-error", Boolean(isError));
-  }
-
-  function renderFriendsList() {
-    friendsList.innerHTML = "";
-    const friends = ChessAccounts.getFriends();
-    if (!friends.length) {
-      friendsList.innerHTML =
-        '<p class="muted-line">Пока нет друзей. Сыграйте по сети, откройте профиль соперника в истории матчей и отправьте запрос.</p>';
-      return;
-    }
-    friends.forEach((email) => {
-      const row = document.createElement("div");
-      row.className = "friend-item";
-      row.innerHTML =
-        '<div class="friend-item-title">' +
-        ChessAccounts.displayName(email) +
-        '</div><div class="match-item-meta">' +
-        email +
-        "</div>";
-      const actions = document.createElement("div");
-      actions.className = "friend-actions account-actions";
-      const challenge = document.createElement("button");
-      challenge.type = "button";
-      challenge.className = "btn btn-play";
-      challenge.textContent = "Вызвать";
-      challenge.addEventListener("click", () => challengeFriend(email));
-      actions.appendChild(challenge);
-      row.appendChild(actions);
-      friendsList.appendChild(row);
-    });
-  }
-
-  function showFriends() {
-    if (!requireAccount("Для игры с другом нужен аккаунт.")) return;
-    clearBotTimer();
-    hideAllScreens();
-    friendsScreen.hidden = false;
-    setFriendsStatus("");
-    renderFriendsList();
-  }
-
-  async function challengeFriend(email) {
-    setFriendsStatus("Создаём комнату и отправляем вызов…", false);
-    try {
-      const user = ChessAccounts.currentUser();
-      pauseSocialForNetwork();
-      const room = await network.createRoom({
-        whiteSec: 60,
-        blackSec: 60,
-        profile: ChessAccounts.publicSnapshot(user),
-      });
-      resumeSocialAfterNetwork();
-      const ready = await social.whenReady(5000);
-      if (!ready) {
-        throw new Error("Не удалось подключить профиль для вызова. Попробуйте ещё раз.");
-      }
-      await social.sendChallenge(email, room.roomCode, {
-        whiteSec: 60,
-        blackSec: 60,
-      });
-      setFriendsStatus(
-        "Вызов отправлен " +
-          ChessAccounts.displayName(email) +
-          ". Код комнаты: " +
-          room.roomCode +
-          ". Ждём ответа…",
-        false
-      );
-    } catch (err) {
-      disconnectNetwork();
-      resumeSocialAfterNetwork();
-      setFriendsStatus(err.message || "Не удалось вызвать", true);
-    }
-  }
-
-  function showChallenge(payload) {
-    pendingChallenge = payload;
-    challengeText.textContent =
-      ChessAccounts.displayName(payload.from) +
-      " вызывает вас на партию. Принять?";
-    challengeModal.hidden = false;
-  }
-
-  async function acceptChallenge() {
-    if (!pendingChallenge) return;
-    const code = pendingChallenge.roomCode;
-    challengeModal.hidden = true;
-    pendingChallenge = null;
-    if (!requireAccount()) return;
-    showNetwork();
-    setNetStatus("Подключаемся к вызову…", false);
-    try {
-      const user = ChessAccounts.currentUser();
-      await network.joinRoom(code, {
-        profile: ChessAccounts.publicSnapshot(user),
-      });
-    } catch (err) {
-      setNetStatus(err.message || "Не удалось принять вызов", true);
-    }
-  }
-
-  function declineChallenge() {
-    pendingChallenge = null;
-    challengeModal.hidden = true;
-  }
-
-  function recordNetworkMatchResult(kind, loserColor) {
-    if (playMode !== "network" || !networkOpponentEmail) return;
-    let result = "draw";
-    if (kind === "draw") result = "draw";
-    else if (kind === "win") result = "win";
-    else if (kind === "loss") result = "loss";
-    else if (didPlayerWin(loserColor)) result = "win";
-    else if (didPlayerLose(loserColor)) result = "loss";
-    else result = "draw";
-    ChessAccounts.recordMatch({
-      opponentEmail: networkOpponentEmail,
-      result,
-      mode: "network",
-    });
   }
 
   function didPlayerWin(loserColor) {
@@ -627,7 +260,6 @@
   }
 
   async function handleGameEnd(kind, loserColor) {
-    recordNetworkMatchResult(kind, loserColor);
     if (kind === "draw") {
       ChessAccounts.recordDraw();
       refreshAccountButton();
@@ -856,22 +488,18 @@
     modeScreen.hidden = true;
     difficultyScreen.hidden = true;
     networkScreen.hidden = true;
-    if (friendsScreen) friendsScreen.hidden = true;
     boardScreen.hidden = true;
   }
 
   function showHome() {
     clearBotTimer();
     disconnectNetwork();
-    resumeSocialAfterNetwork();
     hideAllScreens();
     home.hidden = false;
   }
 
   function showMode() {
     clearBotTimer();
-    disconnectNetwork();
-    resumeSocialAfterNetwork();
     hideAllScreens();
     modeScreen.hidden = false;
   }
@@ -975,7 +603,6 @@
     stopClock();
     if (network) network.disconnect();
     myColor = null;
-    networkOpponentEmail = null;
     gameOverByTime = false;
     if (netCodeDisplay) {
       netCodeDisplay.hidden = true;
@@ -985,12 +612,9 @@
   }
 
   function showNetwork() {
-    if (!requireAccount("Играть по сети можно только с аккаунтом.")) return;
     clearBotTimer();
-    pauseSocialForNetwork();
     hideAllScreens();
     networkScreen.hidden = false;
-    networkOpponentEmail = null;
     setNetStatus("");
     if (netTimeMine) netTimeMine.disabled = false;
     if (netTimeOpp) netTimeOpp.disabled = false;
@@ -1493,23 +1117,13 @@
         false
       );
     });
-    network.on("connected", ({ myColor: color, whiteSec, blackSec, opponent }) => {
-      if (opponent && opponent.email) {
-        networkOpponentEmail = opponent.email;
-        ChessAccounts.rememberProfile(opponent);
-      }
+    network.on("connected", ({ myColor: color, whiteSec, blackSec }) => {
       setNetStatus("Друг подключился! Начинаем…", false);
       startGame("network", {
         myColor: color,
         whiteSec,
         blackSec,
       });
-    });
-    network.on("opponent", (profile) => {
-      if (profile && profile.email) {
-        networkOpponentEmail = profile.email;
-        ChessAccounts.rememberProfile(profile);
-      }
     });
     network.on("move", (data) => {
       onNetworkMove(data);
@@ -1531,60 +1145,40 @@
   loadDifficulty();
   loadPieceStyle();
   const sessionUser = ChessAccounts.currentUser();
-  if (sessionUser) {
-    applyAccountProgress(sessionUser);
-    startSocialSession();
-  }
+  if (sessionUser) applyAccountProgress(sessionUser);
   buildLevelUI();
   buildStyleUI();
   loadStylePanelOpen();
   refreshAccountButton();
 
   setupNetworkHandlers();
-  setupSocialHandlers();
 
   btnPlay.addEventListener("click", showMode);
   btnModeBack.addEventListener("click", showHome);
   btnModeBot.addEventListener("click", showDifficulty);
   btnModeHotseat.addEventListener("click", () => startGame("hotseat"));
   btnModeNetwork.addEventListener("click", showNetwork);
-  if (btnModeFriend) btnModeFriend.addEventListener("click", showFriends);
-  if (btnFriendsBack) {
-    btnFriendsBack.addEventListener("click", () => {
-      disconnectNetwork();
-      resumeSocialAfterNetwork();
-      showMode();
-    });
-  }
   btnDiffStart.addEventListener("click", () => startGame("bot"));
   btnDiffBack.addEventListener("click", showMode);
   btnNetBack.addEventListener("click", () => {
     disconnectNetwork();
-    resumeSocialAfterNetwork();
     showMode();
   });
   btnNetCreate.addEventListener("click", async () => {
-    if (!requireAccount("Играть по сети можно только с аккаунтом.")) return;
     setNetStatus("Создаём комнату…", false);
     try {
-      const user = ChessAccounts.currentUser();
       await network.createRoom({
         whiteSec: Number(netTimeMine.value),
         blackSec: Number(netTimeOpp.value),
-        profile: ChessAccounts.publicSnapshot(user),
       });
     } catch (err) {
       setNetStatus(err.message || "Ошибка", true);
     }
   });
   btnNetJoin.addEventListener("click", async () => {
-    if (!requireAccount("Играть по сети можно только с аккаунтом.")) return;
     setNetStatus("Подключаемся…", false);
     try {
-      const user = ChessAccounts.currentUser();
-      await network.joinRoom(netCodeInput.value, {
-        profile: ChessAccounts.publicSnapshot(user),
-      });
+      await network.joinRoom(netCodeInput.value);
     } catch (err) {
       setNetStatus(err.message || "Ошибка", true);
     }
@@ -1613,20 +1207,6 @@
     setStylePanelOpen(open);
   });
 
-  function setupSocialHandlers() {
-    social.on("request", () => {
-      refreshIncomingButton();
-    });
-    social.on("accepted", () => {
-      refreshIncomingButton();
-      if (!accountModal.hidden) renderAccountModal();
-      if (friendsScreen && !friendsScreen.hidden) renderFriendsList();
-    });
-    social.on("challenge", (payload) => {
-      showChallenge(payload);
-    });
-  }
-
   accountBtn.addEventListener("click", openAccountModal);
   accountCancel.addEventListener("click", closeAccountModal);
   accountCancelUser.addEventListener("click", closeAccountModal);
@@ -1638,22 +1218,6 @@
   accountModal.addEventListener("click", (event) => {
     if (event.target === accountModal) closeAccountModal();
   });
-  if (incomingBtn) incomingBtn.addEventListener("click", openIncomingModal);
-  if (incomingClose) incomingClose.addEventListener("click", closeIncomingModal);
-  if (incomingModal) {
-    incomingModal.addEventListener("click", (event) => {
-      if (event.target === incomingModal) closeIncomingModal();
-    });
-  }
-  if (profileAddFriend) profileAddFriend.addEventListener("click", handleAddFriend);
-  if (profileClose) profileClose.addEventListener("click", closeOpponentProfile);
-  if (profileModal) {
-    profileModal.addEventListener("click", (event) => {
-      if (event.target === profileModal) closeOpponentProfile();
-    });
-  }
-  if (challengeAccept) challengeAccept.addEventListener("click", acceptChallenge);
-  if (challengeDecline) challengeDecline.addEventListener("click", declineChallenge);
 
   infoLink.addEventListener("click", toggleInfo);
   document.addEventListener("click", (event) => {

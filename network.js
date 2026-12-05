@@ -3,6 +3,31 @@
 
   const PREFIX = "arschess-";
 
+  const PEER_OPTS = {
+    debug: 0,
+    config: {
+      iceServers: [
+        { urls: "stun:stun.l.google.com:19302" },
+        { urls: "stun:stun1.l.google.com:19302" },
+        {
+          urls: "turn:openrelay.metered.ca:80",
+          username: "openrelayproject",
+          credential: "openrelayproject",
+        },
+        {
+          urls: "turn:openrelay.metered.ca:443",
+          username: "openrelayproject",
+          credential: "openrelayproject",
+        },
+        {
+          urls: "turn:openrelay.metered.ca:443?transport=tcp",
+          username: "openrelayproject",
+          credential: "openrelayproject",
+        },
+      ],
+    },
+  };
+
   function randomCode() {
     const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     let out = "";
@@ -13,23 +38,28 @@
   }
 
   function roomIdFromCode(code) {
-    return PREFIX + String(code || "")
-      .trim()
-      .toUpperCase()
-      .replace(/[^A-Z0-9]/g, "");
+    return (
+      PREFIX +
+      String(code || "")
+        .trim()
+        .toUpperCase()
+        .replace(/[^A-Z0-9]/g, "")
+    );
   }
 
   function peerErrorMessage(err, fallback) {
     const type = err && err.type;
     if (type === "unavailable-id") return "Код занят, попробуйте ещё раз";
-    if (type === "peer-unavailable") return "Комната не найдена. Проверьте код.";
+    if (type === "peer-unavailable") {
+      return "Комната не найдена. Проверьте код — создатель должен ждать на экране.";
+    }
     if (
       type === "network" ||
       type === "server-error" ||
       type === "socket-error" ||
       type === "disconnected"
     ) {
-      return "Сервер связи временно недоступен. Нажмите ещё раз через пару секунд.";
+      return "Сервер связи временно недоступен. Попробуйте ещё раз.";
     }
     if (err && err.message) return err.message;
     return fallback || "Ошибка связи";
@@ -41,10 +71,7 @@
     let role = null;
     let roomCode = null;
     let timeConfig = { whiteSec: 60, blackSec: 60 };
-    let myProfile = null;
-    let opponentProfile = null;
     let hostStarted = false;
-    let roomReady = false;
     const handlers = {
       ready: null,
       connected: null,
@@ -53,7 +80,6 @@
       status: null,
       error: null,
       closed: null,
-      opponent: null,
     };
 
     function emit(name, payload) {
@@ -69,18 +95,7 @@
       } catch (_) {}
       conn = null;
       peer = null;
-      opponentProfile = null;
       hostStarted = false;
-      roomReady = false;
-    }
-
-    function noteOpponent(profile) {
-      if (!profile || !profile.email) return;
-      opponentProfile = profile;
-      if (typeof ChessAccounts !== "undefined") {
-        ChessAccounts.rememberProfile(profile);
-      }
-      emit("opponent", profile);
     }
 
     function emitHostConnected() {
@@ -92,7 +107,6 @@
         myColor: "w",
         whiteSec: timeConfig.whiteSec,
         blackSec: timeConfig.blackSec,
-        opponent: opponentProfile,
       });
     }
 
@@ -105,35 +119,23 @@
             type: "start",
             whiteSec: timeConfig.whiteSec,
             blackSec: timeConfig.blackSec,
-            profile: myProfile,
           });
-          setTimeout(emitHostConnected, 1200);
-        } else if (myProfile) {
-          conn.send({ type: "hello", profile: myProfile });
+          emitHostConnected();
         }
       });
       conn.on("data", (data) => {
         if (!data || typeof data !== "object") return;
-        if (data.type === "hello" && data.profile) {
-          noteOpponent(data.profile);
-          if (asHost) emitHostConnected();
-        }
         if (data.type === "start" && role === "guest") {
           timeConfig = {
             whiteSec: Number(data.whiteSec) || 60,
             blackSec: Number(data.blackSec) || 60,
           };
-          if (data.profile) noteOpponent(data.profile);
-          if (myProfile) {
-            conn.send({ type: "hello", profile: myProfile });
-          }
           emit("connected", {
             role,
             roomCode,
             myColor: "b",
             whiteSec: timeConfig.whiteSec,
             blackSec: timeConfig.blackSec,
-            opponent: opponentProfile,
           });
         }
         if (data.type === "move") emit("move", data);
@@ -163,16 +165,14 @@
           whiteSec: Math.max(5, Number(options && options.whiteSec) || 60),
           blackSec: Math.max(5, Number(options && options.blackSec) || 60),
         };
-        myProfile = options && options.profile ? options.profile : null;
         roomCode = randomCode();
         role = "host";
         const id = roomIdFromCode(roomCode);
         let settled = false;
         emit("status", "Создаём комнату…");
-        peer = new Peer(id, { debug: 0 });
+        peer = new Peer(id, PEER_OPTS);
 
         peer.on("open", () => {
-          roomReady = true;
           emit("ready", {
             roomCode,
             role: "host",
@@ -196,11 +196,7 @@
 
         peer.on("error", (err) => {
           const msg = peerErrorMessage(err, "Не удалось создать комнату");
-          // После успешного создания не затираем код красной ошибкой от шума PeerJS
-          if (settled || roomReady) {
-            emit("status", "Ждём друга… Код: " + roomCode);
-            return;
-          }
+          if (settled) return;
           settled = true;
           emit("error", msg);
           reject(new Error(msg));
@@ -208,7 +204,7 @@
       });
     }
 
-    function joinRoom(code, options) {
+    function joinRoom(code) {
       return new Promise((resolve, reject) => {
         if (typeof Peer === "undefined") {
           reject(new Error("PeerJS не загрузился. Проверьте интернет."));
@@ -223,13 +219,22 @@
           return;
         }
         cleanupPeer();
-        myProfile = options && options.profile ? options.profile : null;
         roomCode = normalized;
         role = "guest";
         const hostId = roomIdFromCode(roomCode);
         let settled = false;
         emit("status", "Подключаемся…");
-        peer = new Peer(undefined, { debug: 0 });
+        peer = new Peer(undefined, PEER_OPTS);
+
+        const failTimer = setTimeout(() => {
+          if (settled) return;
+          settled = true;
+          const msg =
+            "Не удалось подключиться за 20 секунд. Проверьте код и что друг ждёт на экране «По сети».";
+          emit("error", msg);
+          cleanupPeer();
+          reject(new Error(msg));
+        }, 20000);
 
         peer.on("open", () => {
           const connection = peer.connect(hostId, {
@@ -238,18 +243,26 @@
           });
           wireConnection(connection, false);
           connection.on("open", () => {
-            roomReady = true;
-            if (!settled) {
-              settled = true;
-              resolve({ roomCode });
-            }
+            if (settled) return;
+            settled = true;
+            clearTimeout(failTimer);
+            resolve({ roomCode });
+          });
+          connection.on("error", (err) => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(failTimer);
+            const msg = peerErrorMessage(err, "Не удалось подключиться");
+            emit("error", msg);
+            reject(new Error(msg));
           });
         });
 
         peer.on("error", (err) => {
-          const msg = peerErrorMessage(err, "Не удалось подключиться");
           if (settled) return;
           settled = true;
+          clearTimeout(failTimer);
+          const msg = peerErrorMessage(err, "Не удалось подключиться");
           emit("error", msg);
           reject(new Error(msg));
         });
@@ -278,7 +291,6 @@
       cleanupPeer();
       role = null;
       roomCode = null;
-      myProfile = null;
       emit("status", "");
     }
 
@@ -297,7 +309,6 @@
       getRoomCode: () => roomCode,
       getRole: () => role,
       getTimeConfig: () => ({ ...timeConfig }),
-      getOpponent: () => opponentProfile,
     };
   }
 
