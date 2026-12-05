@@ -3,7 +3,7 @@
 
   const ACCOUNTS_KEY = "chess-accounts-v1";
   const SESSION_KEY = "chess-session-email";
-  const PENDING_KEY = "chess-pending-register";
+  const PROFILES_KEY = "chess-known-profiles-v1";
 
   function normalizeEmail(email) {
     return String(email || "")
@@ -13,6 +13,26 @@
 
   function isValidEmail(email) {
     return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+  }
+
+  function displayName(email) {
+    const e = normalizeEmail(email);
+    if (!e) return "Игрок";
+    return e.split("@")[0] || e;
+  }
+
+  function peerIdForEmail(email) {
+    const e = normalizeEmail(email);
+    let h = 5381;
+    for (let i = 0; i < e.length; i++) {
+      h = (h * 33) ^ e.charCodeAt(i);
+    }
+    const hex = (h >>> 0).toString(16).padStart(8, "0");
+    let h2 = 0;
+    for (let i = 0; i < e.length; i++) {
+      h2 = (h2 * 31 + e.charCodeAt(i)) >>> 0;
+    }
+    return "arschess-u-" + hex + h2.toString(16).padStart(8, "0");
   }
 
   async function hashPassword(password, salt) {
@@ -48,6 +68,32 @@
     };
   }
 
+  function defaultSocial() {
+    return {
+      matchHistory: [],
+      friends: [],
+      incomingRequests: [],
+      outgoingRequests: [],
+    };
+  }
+
+  function ensureAccountShape(acc) {
+    if (!acc) return acc;
+    acc.progress = { ...defaultProgress(), ...(acc.progress || {}) };
+    acc.social = { ...defaultSocial(), ...(acc.social || {}) };
+    acc.social.matchHistory = Array.isArray(acc.social.matchHistory)
+      ? acc.social.matchHistory
+      : [];
+    acc.social.friends = Array.isArray(acc.social.friends) ? acc.social.friends : [];
+    acc.social.incomingRequests = Array.isArray(acc.social.incomingRequests)
+      ? acc.social.incomingRequests
+      : [];
+    acc.social.outgoingRequests = Array.isArray(acc.social.outgoingRequests)
+      ? acc.social.outgoingRequests
+      : [];
+    return acc;
+  }
+
   function getSessionEmail() {
     return localStorage.getItem(SESSION_KEY) || "";
   }
@@ -57,162 +103,116 @@
     else localStorage.removeItem(SESSION_KEY);
   }
 
+  function loadKnownProfiles() {
+    try {
+      const raw = localStorage.getItem(PROFILES_KEY);
+      const data = raw ? JSON.parse(raw) : {};
+      return data && typeof data === "object" ? data : {};
+    } catch (_) {
+      return {};
+    }
+  }
+
+  function saveKnownProfiles(map) {
+    localStorage.setItem(PROFILES_KEY, JSON.stringify(map));
+  }
+
+  function rememberProfile(profile) {
+    if (!profile || !profile.email) return;
+    const email = normalizeEmail(profile.email);
+    if (!isValidEmail(email)) return;
+    const map = loadKnownProfiles();
+    map[email] = {
+      email,
+      wins: Number(profile.wins) || 0,
+      losses: Number(profile.losses) || 0,
+      draws: Number(profile.draws) || 0,
+      updatedAt: Date.now(),
+    };
+    saveKnownProfiles(map);
+  }
+
+  function getKnownProfile(email) {
+    const map = loadKnownProfiles();
+    return map[normalizeEmail(email)] || null;
+  }
+
+  function publicSnapshot(user) {
+    if (!user) return null;
+    return {
+      email: user.email,
+      wins: user.progress.wins || 0,
+      losses: user.progress.losses || 0,
+      draws: user.progress.draws || 0,
+    };
+  }
+
   function currentUser() {
     const email = getSessionEmail();
     if (!email) return null;
     const all = loadAll();
-    const acc = all[email];
+    const acc = ensureAccountShape(all[email]);
     if (!acc) {
       setSessionEmail("");
       return null;
     }
+    all[email] = acc;
+    saveAll(all);
     return {
       email: acc.email,
       progress: { ...defaultProgress(), ...(acc.progress || {}) },
+      social: { ...defaultSocial(), ...(acc.social || {}) },
     };
   }
 
-  function makeCode() {
-    return String(Math.floor(100000 + Math.random() * 900000));
+  function mutateCurrent(mutator) {
+    const email = getSessionEmail();
+    if (!email) return null;
+    const all = loadAll();
+    const acc = ensureAccountShape(all[email]);
+    if (!acc) return null;
+    mutator(acc);
+    all[email] = acc;
+    saveAll(all);
+    return currentUser();
   }
 
-  function emailConfig() {
-    return global.CHESS_EMAIL || {};
-  }
-
-  function emailConfigured() {
-    const cfg = emailConfig();
-    return Boolean(cfg.publicKey && cfg.serviceId && cfg.templateId);
-  }
-
-  async function sendCodeEmail(email, code) {
-    const cfg = emailConfig();
-    if (!emailConfigured()) {
-      throw new Error(
-        "Почта не настроена. Откройте email-config.js и вставьте ключи EmailJS (инструкция в файле)."
-      );
-    }
-    if (typeof emailjs === "undefined") {
-      throw new Error("Библиотека EmailJS не загрузилась. Проверьте интернет.");
-    }
-    emailjs.init({ publicKey: cfg.publicKey });
-    await emailjs.send(cfg.serviceId, cfg.templateId, {
-      to_email: email,
-      email: email,
-      code: code,
-      site: "Шахматы — Проект Арсений",
-    });
-  }
-
-  async function startRegistration(email) {
+  async function register(email, password) {
     const normalized = normalizeEmail(email);
     if (!isValidEmail(normalized)) {
       throw new Error("Введите корректную почту");
-    }
-    const all = loadAll();
-    if (all[normalized]) {
-      throw new Error("Такой аккаунт уже есть — войдите");
-    }
-    if (!emailConfigured()) {
-      throw new Error(
-        "Почта не настроена. Откройте email-config.js и вставьте ключи EmailJS (инструкция в файле)."
-      );
-    }
-
-    const code = makeCode();
-    const salt = crypto.getRandomValues(new Uint32Array(2)).join("-");
-    const codeHash = await hashPassword(code, salt);
-
-    // Сначала отправляем письмо. Код на экран не возвращаем и не сохраняем открытым текстом.
-    await sendCodeEmail(normalized, code);
-
-    sessionStorage.setItem(
-      PENDING_KEY,
-      JSON.stringify({
-        email: normalized,
-        salt,
-        codeHash,
-        expiresAt: Date.now() + 15 * 60 * 1000,
-        verified: false,
-      })
-    );
-
-    return { email: normalized };
-  }
-
-  function getPending() {
-    try {
-      const raw = sessionStorage.getItem(PENDING_KEY);
-      if (!raw) return null;
-      const pending = JSON.parse(raw);
-      if (!pending || !pending.email) return null;
-      if (Date.now() > pending.expiresAt) {
-        sessionStorage.removeItem(PENDING_KEY);
-        return null;
-      }
-      return pending;
-    } catch (_) {
-      return null;
-    }
-  }
-
-  async function verifyRegistrationCode(code) {
-    const pending = getPending();
-    if (!pending) {
-      throw new Error("Сначала запросите код на почту");
-    }
-    const entered = String(code || "").trim();
-    if (!/^\d{6}$/.test(entered)) {
-      throw new Error("Введите 6-значный код из письма");
-    }
-    const codeHash = await hashPassword(entered, pending.salt);
-    if (codeHash !== pending.codeHash) {
-      throw new Error("Неверный код");
-    }
-    pending.verified = true;
-    sessionStorage.setItem(PENDING_KEY, JSON.stringify(pending));
-    return { email: pending.email };
-  }
-
-  async function completeRegistration(password) {
-    const pending = getPending();
-    if (!pending || !pending.verified) {
-      throw new Error("Сначала подтвердите код с почты");
     }
     if (String(password || "").length < 4) {
       throw new Error("Пароль не короче 4 символов");
     }
     const all = loadAll();
-    if (all[pending.email]) {
-      sessionStorage.removeItem(PENDING_KEY);
+    if (all[normalized]) {
       throw new Error("Такой аккаунт уже есть — войдите");
     }
     const salt = crypto.getRandomValues(new Uint32Array(2)).join("-");
     const passHash = await hashPassword(password, salt);
-    all[pending.email] = {
-      email: pending.email,
+    all[normalized] = ensureAccountShape({
+      email: normalized,
       salt,
       passHash,
       progress: defaultProgress(),
+      social: defaultSocial(),
       createdAt: Date.now(),
-    };
+    });
     saveAll(all);
-    sessionStorage.removeItem(PENDING_KEY);
-    setSessionEmail(pending.email);
+    setSessionEmail(normalized);
     return currentUser();
-  }
-
-  function clearPendingRegistration() {
-    sessionStorage.removeItem(PENDING_KEY);
   }
 
   async function login(email, password) {
     const normalized = normalizeEmail(email);
     const all = loadAll();
-    const acc = all[normalized];
+    const acc = ensureAccountShape(all[normalized]);
     if (!acc) throw new Error("Аккаунт не найден");
     const passHash = await hashPassword(password, acc.salt);
     if (passHash !== acc.passHash) throw new Error("Неверный пароль");
+    all[normalized] = acc;
+    saveAll(all);
     setSessionEmail(normalized);
     return currentUser();
   }
@@ -222,19 +222,13 @@
   }
 
   function updateProgress(patch) {
-    const email = getSessionEmail();
-    if (!email) return null;
-    const all = loadAll();
-    const acc = all[email];
-    if (!acc) return null;
-    acc.progress = {
-      ...defaultProgress(),
-      ...(acc.progress || {}),
-      ...patch,
-    };
-    all[email] = acc;
-    saveAll(all);
-    return currentUser();
+    return mutateCurrent((acc) => {
+      acc.progress = {
+        ...defaultProgress(),
+        ...(acc.progress || {}),
+        ...patch,
+      };
+    });
   }
 
   function recordWin() {
@@ -261,19 +255,173 @@
     return updateProgress({ draws: (user.progress.draws || 0) + 1 });
   }
 
+  function recordMatch(entry) {
+    const opponentEmail = normalizeEmail(entry && entry.opponentEmail);
+    if (!opponentEmail) return currentUser();
+    return mutateCurrent((acc) => {
+      const item = {
+        id: String(Date.now()) + "-" + Math.random().toString(16).slice(2, 8),
+        at: Date.now(),
+        opponentEmail,
+        result: entry.result || "draw",
+        mode: entry.mode || "network",
+      };
+      acc.social.matchHistory = [item, ...acc.social.matchHistory].slice(0, 50);
+    });
+  }
+
+  function getMatchHistory() {
+    const user = currentUser();
+    return user ? user.social.matchHistory.slice() : [];
+  }
+
+  function getFriends() {
+    const user = currentUser();
+    return user ? user.social.friends.slice() : [];
+  }
+
+  function getIncomingRequests() {
+    const user = currentUser();
+    return user ? user.social.incomingRequests.slice() : [];
+  }
+
+  function getOutgoingRequests() {
+    const user = currentUser();
+    return user ? user.social.outgoingRequests.slice() : [];
+  }
+
+  function friendStatus(email) {
+    const user = currentUser();
+    const target = normalizeEmail(email);
+    if (!user || !target) return "none";
+    if (user.email === target) return "self";
+    if (user.social.friends.includes(target)) return "friends";
+    if (user.social.incomingRequests.some((r) => r.from === target)) {
+      return "incoming";
+    }
+    if (user.social.outgoingRequests.some((r) => r.to === target && r.status === "pending")) {
+      return "outgoing";
+    }
+    return "none";
+  }
+
+  function addOutgoingRequest(toEmail) {
+    const to = normalizeEmail(toEmail);
+    const user = currentUser();
+    if (!user) throw new Error("Войдите в аккаунт");
+    if (!isValidEmail(to)) throw new Error("Некорректная почта");
+    if (to === user.email) throw new Error("Нельзя добавить себя");
+    const status = friendStatus(to);
+    if (status === "friends") throw new Error("Вы уже друзья");
+    if (status === "outgoing") throw new Error("Запрос уже отправлен");
+    if (status === "incoming") throw new Error("У вас уже есть входящий запрос — примите его");
+    mutateCurrent((acc) => {
+      acc.social.outgoingRequests = [
+        { to, at: Date.now(), status: "pending" },
+        ...acc.social.outgoingRequests.filter((r) => r.to !== to),
+      ];
+    });
+    return currentUser();
+  }
+
+  function receiveIncomingRequest(fromEmail) {
+    const from = normalizeEmail(fromEmail);
+    const user = currentUser();
+    if (!user || !isValidEmail(from) || from === user.email) return currentUser();
+    if (user.social.friends.includes(from)) return currentUser();
+    mutateCurrent((acc) => {
+      const exists = acc.social.incomingRequests.some((r) => r.from === from);
+      if (!exists) {
+        acc.social.incomingRequests = [
+          { from, at: Date.now() },
+          ...acc.social.incomingRequests,
+        ];
+      }
+      acc.social.outgoingRequests = acc.social.outgoingRequests.filter(
+        (r) => !(r.to === from && r.status === "pending")
+      );
+    });
+    return currentUser();
+  }
+
+  function acceptFriendRequest(fromEmail) {
+    const from = normalizeEmail(fromEmail);
+    const user = currentUser();
+    if (!user) throw new Error("Войдите в аккаунт");
+    if (!user.social.incomingRequests.some((r) => r.from === from)) {
+      throw new Error("Запрос не найден");
+    }
+    mutateCurrent((acc) => {
+      acc.social.incomingRequests = acc.social.incomingRequests.filter(
+        (r) => r.from !== from
+      );
+      if (!acc.social.friends.includes(from)) {
+        acc.social.friends = [from, ...acc.social.friends];
+      }
+      acc.social.outgoingRequests = acc.social.outgoingRequests.filter(
+        (r) => r.to !== from
+      );
+    });
+    return currentUser();
+  }
+
+  function rejectFriendRequest(fromEmail) {
+    const from = normalizeEmail(fromEmail);
+    return mutateCurrent((acc) => {
+      acc.social.incomingRequests = acc.social.incomingRequests.filter(
+        (r) => r.from !== from
+      );
+    });
+  }
+
+  function markOutgoingAccepted(toEmail) {
+    const to = normalizeEmail(toEmail);
+    return mutateCurrent((acc) => {
+      acc.social.outgoingRequests = acc.social.outgoingRequests.filter(
+        (r) => r.to !== to
+      );
+      if (!acc.social.friends.includes(to)) {
+        acc.social.friends = [to, ...acc.social.friends];
+      }
+    });
+  }
+
+  function removeOutgoingRequest(toEmail) {
+    const to = normalizeEmail(toEmail);
+    return mutateCurrent((acc) => {
+      acc.social.outgoingRequests = acc.social.outgoingRequests.filter(
+        (r) => r.to !== to
+      );
+    });
+  }
+
   global.ChessAccounts = {
     currentUser,
-    startRegistration,
-    verifyRegistrationCode,
-    completeRegistration,
-    clearPendingRegistration,
+    register,
     login,
     logout,
     updateProgress,
     recordWin,
     recordLoss,
     recordDraw,
+    recordMatch,
+    getMatchHistory,
+    getFriends,
+    getIncomingRequests,
+    getOutgoingRequests,
+    friendStatus,
+    addOutgoingRequest,
+    receiveIncomingRequest,
+    acceptFriendRequest,
+    rejectFriendRequest,
+    markOutgoingAccepted,
+    removeOutgoingRequest,
+    rememberProfile,
+    getKnownProfile,
+    publicSnapshot,
+    displayName,
+    peerIdForEmail,
+    normalizeEmail,
     isValidEmail,
-    emailConfigured,
   };
 })(typeof window !== "undefined" ? window : globalThis);

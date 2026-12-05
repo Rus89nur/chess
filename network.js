@@ -25,6 +25,8 @@
     let role = null;
     let roomCode = null;
     let timeConfig = { whiteSec: 60, blackSec: 60 };
+    let myProfile = null;
+    let opponentProfile = null;
     const handlers = {
       ready: null,
       connected: null,
@@ -33,6 +35,7 @@
       status: null,
       error: null,
       closed: null,
+      opponent: null,
     };
 
     function emit(name, payload) {
@@ -48,6 +51,32 @@
       } catch (_) {}
       conn = null;
       peer = null;
+      opponentProfile = null;
+      hostStarted = false;
+    }
+
+    function noteOpponent(profile) {
+      if (!profile || !profile.email) return;
+      opponentProfile = profile;
+      if (typeof ChessAccounts !== "undefined") {
+        ChessAccounts.rememberProfile(profile);
+      }
+      emit("opponent", profile);
+    }
+
+    let hostStarted = false;
+
+    function emitHostConnected() {
+      if (hostStarted || role !== "host") return;
+      hostStarted = true;
+      emit("connected", {
+        role,
+        roomCode,
+        myColor: "w",
+        whiteSec: timeConfig.whiteSec,
+        blackSec: timeConfig.blackSec,
+        opponent: opponentProfile,
+      });
     }
 
     function wireConnection(connection, asHost) {
@@ -59,29 +88,36 @@
             type: "start",
             whiteSec: timeConfig.whiteSec,
             blackSec: timeConfig.blackSec,
+            profile: myProfile,
           });
-          emit("connected", {
-            role,
-            roomCode,
-            myColor: "w",
-            whiteSec: timeConfig.whiteSec,
-            blackSec: timeConfig.blackSec,
-          });
+          // Ждём hello с профилем соперника, но не дольше 1.2с
+          setTimeout(emitHostConnected, 1200);
+        } else if (myProfile) {
+          conn.send({ type: "hello", profile: myProfile });
         }
       });
       conn.on("data", (data) => {
         if (!data || typeof data !== "object") return;
+        if (data.type === "hello" && data.profile) {
+          noteOpponent(data.profile);
+          if (asHost) emitHostConnected();
+        }
         if (data.type === "start" && role === "guest") {
           timeConfig = {
             whiteSec: Number(data.whiteSec) || 60,
             blackSec: Number(data.blackSec) || 60,
           };
+          if (data.profile) noteOpponent(data.profile);
+          if (myProfile) {
+            conn.send({ type: "hello", profile: myProfile });
+          }
           emit("connected", {
             role,
             roomCode,
             myColor: "b",
             whiteSec: timeConfig.whiteSec,
             blackSec: timeConfig.blackSec,
+            opponent: opponentProfile,
           });
         }
         if (data.type === "move") emit("move", data);
@@ -111,6 +147,7 @@
           whiteSec: Math.max(5, Number(options && options.whiteSec) || 60),
           blackSec: Math.max(5, Number(options && options.blackSec) || 60),
         };
+        myProfile = options && options.profile ? options.profile : null;
         roomCode = randomCode();
         role = "host";
         const id = roomIdFromCode(roomCode);
@@ -149,7 +186,7 @@
       });
     }
 
-    function joinRoom(code) {
+    function joinRoom(code, options) {
       return new Promise((resolve, reject) => {
         if (typeof Peer === "undefined") {
           reject(new Error("PeerJS не загрузился. Проверьте интернет."));
@@ -164,6 +201,7 @@
           return;
         }
         cleanupPeer();
+        myProfile = options && options.profile ? options.profile : null;
         roomCode = normalized;
         role = "guest";
         const hostId = roomIdFromCode(roomCode);
@@ -223,6 +261,7 @@
       cleanupPeer();
       role = null;
       roomCode = null;
+      myProfile = null;
       emit("status", "");
     }
 
@@ -241,6 +280,7 @@
       getRoomCode: () => roomCode,
       getRole: () => role,
       getTimeConfig: () => ({ ...timeConfig }),
+      getOpponent: () => opponentProfile,
     };
   }
 
