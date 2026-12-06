@@ -1516,6 +1516,15 @@
     }
   }
 
+  const musicPlayer = ChessMusic.createMusicPlayer(
+    document.getElementById("bg-music"),
+    document.getElementById("music-toggle")
+  );
+
+  function unlockMusicOnce() {
+    musicPlayer.unlock();
+  }
+
   loadDifficulty();
   loadPieceStyle();
   const sessionUser = ChessAccounts.currentUser();
@@ -1525,10 +1534,15 @@
   loadStylePanelOpen();
   refreshAccountButton();
   startNySnow();
+  document.addEventListener("pointerdown", unlockMusicOnce, { once: true });
+  document.addEventListener("keydown", unlockMusicOnce, { once: true });
 
   setupNetworkHandlers();
 
-  btnPlay.addEventListener("click", showMode);
+  btnPlay.addEventListener("click", () => {
+    musicPlayer.unlock();
+    showMode();
+  });
   btnModeBack.addEventListener("click", showHome);
   btnModeBot.addEventListener("click", showDifficulty);
   btnModeHotseat.addEventListener("click", () => startGame("hotseat"));

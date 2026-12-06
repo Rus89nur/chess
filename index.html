@@ -1008,6 +1008,36 @@
         filter: brightness(0.48) saturate(0.85) contrast(1.2);
       }
 
+      .music-toggle {
+        position: fixed;
+        top: auto;
+        bottom: 14px;
+        left: 14px;
+        z-index: 22;
+        appearance: none;
+        border: 1px solid color-mix(in srgb, #fca5a5 50%, white 20%);
+        background: color-mix(in srgb, #fff7ed 88%, #fecaca);
+        color: #991b1b;
+        border-radius: 999px;
+        padding: 0.35rem 0.75rem;
+        font: inherit;
+        font-size: 0.72rem;
+        font-weight: 700;
+        letter-spacing: 0.03em;
+        cursor: pointer;
+        box-shadow: 0 8px 20px rgba(127, 29, 29, 0.18);
+      }
+
+      .music-toggle.is-on {
+        background: linear-gradient(180deg, #ef4444 0%, #b91c1c 100%);
+        color: #fff7ed;
+        border-color: transparent;
+      }
+
+      .music-toggle:hover {
+        filter: brightness(1.05);
+      }
+
       .style-toggle {
         position: fixed;
         top: auto;
@@ -1537,7 +1567,11 @@
     </style>
   </head>
   <body>
-    <p class="version" id="app-version">v1.10.3</p>
+    <p class="version" id="app-version">v1.10.4</p>
+    <button type="button" class="music-toggle" id="music-toggle" aria-pressed="true">♪ музыка</button>
+    <audio id="bg-music" loop preload="auto" playsinline>
+      <source src="assets/audio/ny-bg.m4a" type="audio/mp4" />
+    </audio>
     
     <button type="button" class="account-btn" id="account-btn">аккаунт</button>
     <div class="account-modal" id="account-modal" hidden>
@@ -1595,7 +1629,8 @@
     <button type="button" class="help-link" id="help-link">справка</button>
     <button type="button" class="info-link" id="info-link">информация</button>
     <div class="info-popover" id="info-popover" hidden role="dialog" aria-label="Информация">
-      Создатель: Шелудько Арсений
+      Создатель: Шелудько Арсений<br />
+      Музыка: Super Santa Claus (MintoDog, CC0)
     </div>
     <div class="help-modal" id="help-modal" hidden>
       <div class="help-card" role="dialog" aria-labelledby="help-title">
@@ -1723,12 +1758,13 @@
     </section>
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.5/peerjs.min.js"></script>
-    <script src="accounts.js?v=1.10.3"></script>
-    <script src="chess.js?v=1.10.3"></script>
-    <script src="network.js?v=1.10.3"></script>
-    <script src="celebrate.js?v=1.10.3"></script>
-    <script src="bot.js?v=1.10.3"></script>
-    <script src="teacher.js?v=1.10.3"></script>
-    <script src="app.js?v=1.10.3"></script>
+    <script src="accounts.js?v=1.10.4"></script>
+    <script src="chess.js?v=1.10.4"></script>
+    <script src="network.js?v=1.10.4"></script>
+    <script src="celebrate.js?v=1.10.4"></script>
+    <script src="bot.js?v=1.10.4"></script>
+    <script src="teacher.js?v=1.10.4"></script>
+    <script src="music.js?v=1.10.4"></script>
+    <script src="app.js?v=1.10.4"></script>
   </body>
 </html>
