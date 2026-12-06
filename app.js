@@ -204,6 +204,9 @@
   const campaignScreen = document.getElementById("screen-campaign");
   const arcadeScreen = document.getElementById("screen-arcade");
   const wheelScreen = document.getElementById("screen-wheel");
+  const chaosScreen = document.getElementById("screen-chaos");
+  const collectionScreen = document.getElementById("screen-collection");
+  const memoryScreen = document.getElementById("screen-memory");
   const boardScreen = document.getElementById("screen-board");
   const boardEl = document.getElementById("board");
   const promoOverlay = document.getElementById("promo-overlay");
@@ -306,6 +309,10 @@
   let arcade = null; // { score, left, timer }
   let arcadeMode = false;
   let bonusPowerRefill = false;
+  let chaosMods = [];
+  let treasureSquare = null;
+  let treasureClaimed = false;
+  let memoryState = null;
   let mateEffect = null;
   let pieceStyle = "classic";
   let previewStyle = null;
@@ -497,7 +504,15 @@
       let xpGain = 28 + Math.min(40, (difficulty || 1) * 4);
       if (activeBoss) xpGain += 40;
       if (streak.n >= 2) xpGain += 10;
-      grantXp(xpGain);
+      grantXp(xpGain, "win");
+      ChessFun.bumpRankPoints(12 + (activeBoss ? 10 : 0) + (chaosMods.length ? 8 : 0));
+      ChessFun.addChestKeys(1);
+      if (chaosMods.length) {
+        const ev = ChessFun.getDailyEvent();
+        if (ev && ev.kind === "chaos_chest") ChessFun.addChestKeys(1);
+        ChessFun.unlockTitle("chaos");
+        toastAchievement(ChessExtras.unlockAchievement("chaos"));
+      }
       toastAchievement(ChessExtras.unlockAchievement("first_win"));
       if (!usedHintThisGame) {
         toastAchievement(ChessExtras.unlockAchievement("hintless"));
@@ -551,6 +566,7 @@
       ChessExtras.bumpRating("loss");
       ChessExtras.bumpStreak(false);
       ChessExtras.petCheer(false);
+      ChessFun.bumpRankPoints(-4);
       grantXp(6);
       if (activeBoss) {
         statusEl.textContent = activeBoss.emoji + " " + activeBoss.loseLine;
@@ -894,6 +910,9 @@
     if (campaignScreen) campaignScreen.hidden = true;
     if (arcadeScreen) arcadeScreen.hidden = true;
     if (wheelScreen) wheelScreen.hidden = true;
+    if (chaosScreen) chaosScreen.hidden = true;
+    if (collectionScreen) collectionScreen.hidden = true;
+    if (memoryScreen) memoryScreen.hidden = true;
     boardScreen.hidden = true;
   }
 
@@ -909,7 +928,11 @@
   }
 
   function grantXp(amount, reason) {
-    const res = ChessExtras.addXp(amount);
+    let gain = amount || 0;
+    const ev = ChessFun.getDailyEvent();
+    if (ev && ev.kind === "xp_bonus") gain = Math.round(gain * ev.value);
+    if (chaosHas("xp2") && reason === "win") gain = Math.round(gain * 2);
+    const res = ChessExtras.addXp(gain);
     toastXp(res.gained, res.leveled);
     if (res.leveled) {
       ChessExtras.speak("Новый уровень " + res.level + "!");
@@ -997,6 +1020,263 @@
 
     const best = document.getElementById("arcade-best");
     if (best) best.textContent = String(ChessExtras.getArcadeBest());
+
+    const rank = ChessFun.getRank();
+    const rankPill = document.getElementById("rank-pill");
+    if (rankPill) {
+      rankPill.textContent =
+        rank.emoji +
+        " " +
+        rank.label +
+        " · " +
+        rank.pts +
+        (rank.nextAt != null ? " → " + rank.nextAt : "");
+    }
+    const ev = ChessFun.getDailyEvent();
+    const banner = document.getElementById("event-banner");
+    if (banner && ev) {
+      banner.textContent = "📅 " + ev.title + ": " + ev.text;
+    }
+    const loot = ChessFun.getLoot();
+    const titleMeta = ChessFun.TITLES.find((t) => t.id === loot.activeTitle);
+    const nyTag = document.querySelector(".ny-tag");
+    if (nyTag && titleMeta) {
+      nyTag.textContent = titleMeta.label + " · Шахматы";
+    }
+  }
+
+  function chaosHas(id) {
+    return chaosMods.some((m) => m.id === id);
+  }
+
+  function syncChaosBanner() {
+    const el = document.getElementById("chaos-banner");
+    if (!el) return;
+    if (!chaosMods.length) {
+      el.hidden = true;
+      el.textContent = "";
+      return;
+    }
+    el.hidden = false;
+    el.textContent = chaosMods
+      .map((m) => m.emoji + " " + m.title)
+      .join(" · ");
+  }
+
+  function applyBoardSkin() {
+    if (!boardEl) return;
+    ChessFun.BOARD_SKINS.forEach((s) => {
+      if (s.className) boardEl.classList.remove(s.className);
+    });
+    const loot = ChessFun.getLoot();
+    const skin = ChessFun.BOARD_SKINS.find((b) => b.id === loot.activeBoard);
+    if (skin && skin.className) boardEl.classList.add(skin.className);
+  }
+
+  function showChaosLobby() {
+    clearBotTimer();
+    stopClockTicker();
+    stopArcadeTimer();
+    hideAllScreens();
+    setLobbyLayout(false);
+    if (chaosScreen) chaosScreen.hidden = false;
+  }
+
+  function startChaosGame() {
+    chaosMods = ChessFun.rollChaosMods(2);
+    treasureSquare = chaosHas("treasure") ? ChessFun.pickTreasureSquare() : null;
+    treasureClaimed = false;
+    const level = 2 + Math.floor(Math.random() * 5);
+    difficulty = level;
+    syncLevelUI();
+    const opts = {
+      myColor: "w",
+      timeControlId: chaosHas("blitz") ? "5+0" : "off",
+      chaos: true,
+    };
+    // blitz uses 5+0 as closest available; we'll shrink after start if needed
+    startGame("bot", opts);
+    if (chaosHas("blitz") && clock) {
+      clock.w = 120000;
+      clock.b = 120000;
+      renderClocks();
+    }
+    if (chaosHas("powered")) {
+      powers = { freeze: true, golden: true, fanfare: true };
+      syncPowerBar();
+    }
+    syncChaosBanner();
+    statusEl.textContent =
+      "Хаос: " + chaosMods.map((m) => m.title).join(" + ");
+    ChessExtras.speak("Хаос-режим! " + chaosMods.map((m) => m.title).join(" и "));
+    toastAchievement({ title: "Хаос!", desc: statusEl.textContent });
+  }
+
+  function showCollection() {
+    hideAllScreens();
+    setLobbyLayout(false);
+    if (collectionScreen) collectionScreen.hidden = false;
+    renderCollection();
+  }
+
+  function renderCollection() {
+    const loot = ChessFun.getLoot();
+    const keys = document.getElementById("collection-keys");
+    if (keys) keys.textContent = "Ключи от сундуков: " + (loot.keys || 0);
+    const titles = document.getElementById("title-list");
+    const boards = document.getElementById("board-skin-list");
+    if (titles) {
+      titles.innerHTML = "";
+      ChessFun.TITLES.forEach((t) => {
+        const owned = loot.titles.indexOf(t.id) >= 0;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.textContent = (owned ? "" : "🔒 ") + t.label;
+        btn.disabled = !owned;
+        btn.className = loot.activeTitle === t.id ? "is-on" : "";
+        if (owned) {
+          btn.addEventListener("click", () => {
+            ChessFun.setActiveTitle(t.id);
+            renderCollection();
+            refreshHomeMeta();
+          });
+        }
+        titles.appendChild(btn);
+      });
+    }
+    if (boards) {
+      boards.innerHTML = "";
+      ChessFun.BOARD_SKINS.forEach((b) => {
+        const owned = loot.boards.indexOf(b.id) >= 0;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.textContent = (owned ? "" : "🔒 ") + b.label;
+        btn.disabled = !owned;
+        btn.className = loot.activeBoard === b.id ? "is-on" : "";
+        if (owned) {
+          btn.addEventListener("click", () => {
+            ChessFun.setActiveBoard(b.id);
+            renderCollection();
+            applyBoardSkin();
+          });
+        }
+        boards.appendChild(btn);
+      });
+    }
+  }
+
+  function openChestFlow() {
+    const res = ChessFun.openChest();
+    if (!res.ok) {
+      statusEl && (statusEl.textContent = "Нужен ключ! Выигрывай партии.");
+      ChessExtras.speak("Нужен ключ от сундука");
+      toastAchievement({ title: "Нет ключа", desc: "Победи, чтобы получить ключ" });
+      return;
+    }
+    const loot = ChessFun.getLoot();
+    if (loot.chestsOpened >= 3) {
+      toastAchievement(ChessExtras.unlockAchievement("loot"));
+    }
+    let text = "Сундук пуст?";
+    if (res.reward.kind === "xp") {
+      grantXp(res.reward.amount);
+      text = "Внутри +" + res.reward.amount + " XP!";
+    } else if (res.reward.kind === "title") {
+      text = "Новый титул: " + res.reward.item.label;
+      toastAchievement({ title: "Титул!", desc: res.reward.item.label });
+    } else if (res.reward.kind === "board") {
+      text = "Новая доска: " + res.reward.item.label;
+      toastAchievement({ title: "Доска!", desc: res.reward.item.label });
+    }
+    const wrap = document.createElement("div");
+    wrap.className = "chest-modal";
+    wrap.innerHTML =
+      '<div class="chest-card"><div class="big">🧰</div><h2>Сундук!</h2><p>' +
+      text +
+      '</p><button type="button" class="btn btn-play-hero" id="chest-ok">Ура</button></div>';
+    document.body.appendChild(wrap);
+    confettiBurst();
+    ChessExtras.speak(text);
+    wrap.querySelector("#chest-ok").addEventListener("click", () => {
+      wrap.remove();
+      refreshHomeMeta();
+    });
+  }
+
+  function showMemory() {
+    hideAllScreens();
+    setLobbyLayout(false);
+    if (memoryScreen) memoryScreen.hidden = false;
+    startMemoryGame();
+  }
+
+  function startMemoryGame() {
+    const grid = document.getElementById("memory-grid");
+    const status = document.getElementById("memory-status");
+    if (!grid) return;
+    const deck = ChessFun.memoryDeck();
+    memoryState = {
+      deck,
+      open: [],
+      locked: false,
+      left: deck.length / 2,
+      moves: 0,
+    };
+    grid.innerHTML = "";
+    if (status) status.textContent = "Найди все пары фигур";
+    deck.forEach((card, index) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "memory-card";
+      btn.textContent = "❓";
+      btn.addEventListener("click", () => onMemoryFlip(index, btn));
+      grid.appendChild(btn);
+    });
+  }
+
+  function onMemoryFlip(index, btn) {
+    if (!memoryState || memoryState.locked) return;
+    const card = memoryState.deck[index];
+    if (!card || card.done || memoryState.open.some((o) => o.index === index)) return;
+    btn.textContent = card.face;
+    btn.classList.add("is-open");
+    memoryState.open.push({ index, key: card.key, btn });
+    if (memoryState.open.length < 2) return;
+    memoryState.locked = true;
+    memoryState.moves += 1;
+    const [a, b] = memoryState.open;
+    if (a.key === b.key) {
+      memoryState.deck[a.index].done = true;
+      memoryState.deck[b.index].done = true;
+      a.btn.classList.add("is-done");
+      b.btn.classList.add("is-done");
+      a.btn.disabled = true;
+      b.btn.disabled = true;
+      memoryState.open = [];
+      memoryState.locked = false;
+      memoryState.left -= 1;
+      ChessSfx.play("check");
+      if (memoryState.left <= 0) {
+        const ev = ChessFun.getDailyEvent();
+        const mult = ev && ev.kind === "memory_xp" ? ev.value : 1;
+        grantXp(Math.round(35 * mult));
+        ChessFun.unlockTitle("memory");
+        toastAchievement(ChessExtras.unlockAchievement("memory"));
+        const status = document.getElementById("memory-status");
+        if (status) status.textContent = "Победа! Ходов: " + memoryState.moves;
+        ChessExtras.speak("Все пары найдены!");
+        confettiBurst();
+      }
+      return;
+    }
+    setTimeout(() => {
+      a.btn.textContent = "❓";
+      b.btn.textContent = "❓";
+      a.btn.classList.remove("is-open");
+      b.btn.classList.remove("is-open");
+      memoryState.open = [];
+      memoryState.locked = false;
+    }, 650);
   }
 
   function showCampaign() {
@@ -1374,6 +1654,8 @@
     stopArcadeTimer();
     arcade = null;
     arcadeMode = false;
+    chaosMods = [];
+    treasureSquare = null;
     clock = null;
     clearBotTimer();
     disconnectNetwork();
@@ -1622,11 +1904,39 @@
     logEl.textContent = lines.length ? lines.join("\n") : "Ходов пока нет";
   }
 
+  function isChaosFogged(piece, r, c, state) {
+    if (!chaosHas("fog") || !piece) return false;
+    const mine = playerSide() || "w";
+    if (piece.color === mine) return false;
+    if (piece.type === "k" && state.status === "check") return false;
+    if (
+      lastMove &&
+      ((lastMove.to.r === r && lastMove.to.c === c) ||
+        (lastMove.from.r === r && lastMove.from.c === c))
+    ) {
+      return false;
+    }
+    for (let dr = -1; dr <= 1; dr++) {
+      for (let dc = -1; dc <= 1; dc++) {
+        if (!dr && !dc) continue;
+        const rr = r + dr;
+        const cc = c + dc;
+        if (rr < 0 || rr > 7 || cc < 0 || cc > 7) continue;
+        const n = state.board[rr][cc];
+        if (n && n.color === mine) return false;
+      }
+    }
+    return true;
+  }
+
   function renderBoard() {
     const state = game.getState();
-    statusEl.textContent = statusText(state);
+    if (!(arcade && puzzleMode && puzzleMode.arcade)) {
+      statusEl.textContent = statusText(state);
+    }
     boardEl.replaceChildren();
     boardEl.classList.toggle("flipped", boardFlipped());
+    applyBoardSkin();
 
     const targetKeys = new Set(
       legalTargets.map((m) => m.to.r + "," + m.to.c)
@@ -1659,6 +1969,14 @@
           classes.push("movable");
           if (piece) classes.push("has-piece");
         }
+        if (
+          treasureSquare &&
+          !treasureClaimed &&
+          treasureSquare.r === r &&
+          treasureSquare.c === c
+        ) {
+          classes.push("is-treasure");
+        }
 
         square.className = classes.join(" ");
         square.setAttribute("role", "gridcell");
@@ -1669,6 +1987,9 @@
           const span = document.createElement("span");
           span.className = "piece " + (piece.color === "w" ? "white" : "black");
           fillPieceVisual(span, piece, piece.color);
+          if (isChaosFogged(piece, r, c, state)) {
+            span.classList.add("is-fogged");
+          }
           if (
             state.status === "check" &&
             piece.type === "k" &&
@@ -2018,6 +2339,29 @@
     if (activeBoss && side === botSide() && Math.random() < 0.28) {
       statusEl.textContent = activeBoss.emoji + " " + activeBoss.taunt;
     }
+    if (chaosHas("jester") && side === botSide() && Math.random() < 0.35) {
+      const jokes = [
+        "🃏 Упс, а так можно было?",
+        "🃏 Я перепутал коня с ёлкой!",
+        "🃏 Хаос одобряет этот ход!",
+      ];
+      statusEl.textContent = jokes[Math.floor(Math.random() * jokes.length)];
+    }
+    if (
+      !analyzeMode &&
+      side === playerSide() &&
+      treasureSquare &&
+      !treasureClaimed &&
+      move.to.r === treasureSquare.r &&
+      move.to.c === treasureSquare.c
+    ) {
+      treasureClaimed = true;
+      grantXp(40);
+      confettiBurst();
+      showEmojiBurst("💎");
+      ChessExtras.speak("Клад найден!");
+      statusEl.textContent = "💎 Клад! +40 XP";
+    }
 
     if (
       playMode === "network" &&
@@ -2205,7 +2549,8 @@
         ? 1100 + Math.floor(Math.random() * 700)
         : 650 + difficulty * 90 + Math.floor(Math.random() * 450);
     if (frozen) thinkMs += 2200;
-    const botLevel = frozen ? 1 : difficulty;
+    let botLevel = frozen ? 1 : difficulty;
+    if (chaosHas("jester") && Math.random() < 0.45) botLevel = 1;
     botTimer = setTimeout(async () => {
       botTimer = null;
       const now = game.getState();
@@ -2319,6 +2664,11 @@
       stopArcadeTimer();
       if (!(options && options.keepArcade)) arcade = null;
     }
+    if (!(options && options.chaos)) {
+      chaosMods = [];
+      treasureSquare = null;
+      treasureClaimed = false;
+    }
     if (bonusPowerRefill) {
       powers = { freeze: true, golden: true, fanfare: true };
       bonusPowerRefill = false;
@@ -2343,6 +2693,7 @@
     syncAnalyzeButton();
     syncPowerBar();
     syncArcadeHud();
+    syncChaosBanner();
     renderBoard();
     renderMoveLog();
     showBoard();
@@ -2687,6 +3038,10 @@
       startArcadeRun();
       return;
     }
+    if (chaosMods.length) {
+      startChaosGame();
+      return;
+    }
     if (playMode === "network") {
       if (network.isConnected()) network.sendRematch();
       rematchPending = false;
@@ -2940,6 +3295,26 @@
   if (btnHomeArcade) btnHomeArcade.addEventListener("click", showArcadeLobby);
   const btnHomeWheel = document.getElementById("btn-home-wheel");
   if (btnHomeWheel) btnHomeWheel.addEventListener("click", showWheel);
+  const btnHomeChaos = document.getElementById("btn-home-chaos");
+  if (btnHomeChaos) btnHomeChaos.addEventListener("click", showChaosLobby);
+  const btnModeChaos = document.getElementById("btn-mode-chaos");
+  if (btnModeChaos) btnModeChaos.addEventListener("click", showChaosLobby);
+  const btnChaosStart = document.getElementById("btn-chaos-start");
+  if (btnChaosStart) btnChaosStart.addEventListener("click", startChaosGame);
+  const btnChaosBack = document.getElementById("btn-chaos-back");
+  if (btnChaosBack) btnChaosBack.addEventListener("click", showMode);
+  const btnHomeMemory = document.getElementById("btn-home-memory");
+  if (btnHomeMemory) btnHomeMemory.addEventListener("click", showMemory);
+  const btnMemoryBack = document.getElementById("btn-memory-back");
+  if (btnMemoryBack) btnMemoryBack.addEventListener("click", showHome);
+  const btnMemoryRestart = document.getElementById("btn-memory-restart");
+  if (btnMemoryRestart) btnMemoryRestart.addEventListener("click", startMemoryGame);
+  const btnHomeCollection = document.getElementById("btn-home-collection");
+  if (btnHomeCollection) btnHomeCollection.addEventListener("click", showCollection);
+  const btnCollectionBack = document.getElementById("btn-collection-back");
+  if (btnCollectionBack) btnCollectionBack.addEventListener("click", showHome);
+  const btnHomeChest = document.getElementById("btn-home-chest");
+  if (btnHomeChest) btnHomeChest.addEventListener("click", openChestFlow);
   const btnCampaignBack = document.getElementById("btn-campaign-back");
   if (btnCampaignBack) btnCampaignBack.addEventListener("click", showMode);
   const btnArcadeBack = document.getElementById("btn-arcade-back");

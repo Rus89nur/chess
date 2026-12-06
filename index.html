@@ -78,7 +78,10 @@
         body.lobby-home #screen-bosses,
         body.lobby-home #screen-campaign,
         body.lobby-home #screen-arcade,
-        body.lobby-home #screen-wheel {
+        body.lobby-home #screen-wheel,
+        body.lobby-home #screen-chaos,
+        body.lobby-home #screen-collection,
+        body.lobby-home #screen-memory {
           margin-left: min(28vw, 260px);
         }
       }
@@ -810,7 +813,10 @@
       #screen-bosses,
       #screen-campaign,
       #screen-arcade,
-      #screen-wheel {
+      #screen-wheel,
+      #screen-chaos,
+      #screen-collection,
+      #screen-memory {
         background:
           linear-gradient(180deg, #ffffff 0%, #fff7ed 55%, #ffe4e6 100%);
         border: 1px solid color-mix(in srgb, #fca5a5 55%, white 30%);
@@ -1700,6 +1706,165 @@
         color: #cbd5e1;
       }
 
+      .event-banner {
+        width: min(100%, 320px);
+        margin: 0 auto 0.65rem;
+        padding: 0.55rem 0.75rem;
+        border-radius: 12px;
+        background: linear-gradient(135deg, #4c1d95, #db2777);
+        color: #fdf4ff;
+        font-size: 0.8rem;
+        font-weight: 700;
+        text-align: left;
+      }
+
+      .rank-pill {
+        display: inline-flex;
+        gap: 0.35rem;
+        align-items: center;
+        margin: 0 0 0.55rem;
+        padding: 0.3rem 0.7rem;
+        border-radius: 999px;
+        background: #fff;
+        border: 1px solid #fcd34d;
+        color: #92400e;
+        font-size: 0.8rem;
+        font-weight: 800;
+      }
+
+      .chaos-banner {
+        width: 100%;
+        margin: 0 0 0.45rem;
+        padding: 0.45rem 0.65rem;
+        border-radius: 12px;
+        background: color-mix(in srgb, #7c3aed 35%, transparent);
+        border: 1px solid color-mix(in srgb, #c4b5fd 45%, transparent);
+        color: #ede9fe;
+        font-size: 0.8rem;
+        text-align: center;
+      }
+
+      .chaos-banner[hidden] {
+        display: none !important;
+      }
+
+      .board.board-skin-candy .light {
+        background: #ffe4e6;
+      }
+      .board.board-skin-candy .dark {
+        background: #fb7185;
+      }
+      .board.board-skin-ice .light {
+        background: #e0f2fe;
+      }
+      .board.board-skin-ice .dark {
+        background: #38bdf8;
+      }
+      .board.board-skin-night .light {
+        background: #334155;
+      }
+      .board.board-skin-night .dark {
+        background: #0f172a;
+      }
+      .board.board-skin-gold .light {
+        background: #fef3c7;
+      }
+      .board.board-skin-gold .dark {
+        background: #d97706;
+      }
+
+      .square.is-treasure {
+        box-shadow: inset 0 0 0 3px #fde047, 0 0 16px rgba(250, 204, 21, 0.55);
+      }
+
+      .piece.is-fogged {
+        filter: blur(3px) brightness(0.35);
+        opacity: 0.55;
+      }
+      .piece.is-fogged::after {
+        content: "?";
+        position: absolute;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        font-size: 0.9em;
+        color: #e2e8f0;
+      }
+
+      .memory-grid {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 0.45rem;
+        width: min(100%, 340px);
+        margin: 0.75rem auto;
+      }
+
+      .memory-card {
+        aspect-ratio: 1;
+        border-radius: 12px;
+        border: 1px solid #fda4af;
+        background: #fff;
+        font-size: 1.6rem;
+        cursor: pointer;
+      }
+
+      .memory-card.is-open,
+      .memory-card.is-done {
+        background: #fff7ed;
+      }
+
+      .memory-card:disabled {
+        cursor: default;
+      }
+
+      .collection-grid {
+        display: grid;
+        gap: 0.45rem;
+        width: min(100%, 400px);
+        margin: 0 auto;
+        text-align: left;
+      }
+
+      .collection-grid button {
+        appearance: none;
+        border-radius: 12px;
+        border: 1px solid #fda4af;
+        background: #fff;
+        padding: 0.55rem 0.7rem;
+        font: inherit;
+        cursor: pointer;
+        color: #3f3f46;
+      }
+
+      .collection-grid button.is-on {
+        border-color: #22c55e;
+        background: #f0fdf4;
+      }
+
+      .chest-modal {
+        position: fixed;
+        inset: 0;
+        z-index: 75;
+        display: grid;
+        place-items: center;
+        background: rgba(2, 8, 23, 0.78);
+        padding: 1rem;
+      }
+
+      .chest-card {
+        width: min(92vw, 360px);
+        padding: 1.25rem;
+        border-radius: 18px;
+        background: #fff7ed;
+        color: #3f3f46;
+        text-align: center;
+      }
+
+      .chest-card .big {
+        font-size: 3rem;
+        line-height: 1;
+      }
+
       .move-log {
         max-height: 7.5rem;
         overflow: auto;
@@ -2416,7 +2581,7 @@
     </style>
   </head>
   <body>
-    <p class="version" id="app-version">v1.15.0</p>
+    <p class="version" id="app-version">v1.16.0</p>
     <div class="music-dock">
       <button type="button" class="music-toggle" id="music-toggle" aria-pressed="true">♪ музыка</button>
       <label class="sr-only" for="music-track">Трек</label>
@@ -2567,6 +2732,8 @@
         <div class="ny-card-drift" id="ny-card-drift"></div>
       </div>
       <p class="streak-pill" id="streak-pill" hidden>🔥 Серия: 0</p>
+      <p class="rank-pill" id="rank-pill">🥉 Бронза</p>
+      <div class="event-banner" id="event-banner">Событие дня</div>
       <div class="xp-card" id="xp-card" aria-label="Опыт">
         <div class="xp-top">
           <span id="xp-level-label">Ур. 1</span>
@@ -2586,14 +2753,19 @@
       <button type="button" class="btn btn-play-hero" id="btn-play">Играть</button>
       <div class="home-actions">
         <button type="button" class="btn btn-tool" id="btn-home-wheel">🎡 Колесо удачи</button>
+        <button type="button" class="btn btn-tool" id="btn-home-chaos">🌀 Хаос-режим</button>
         <button type="button" class="btn btn-tool" id="btn-home-campaign">📖 Кампания</button>
         <button type="button" class="btn btn-tool" id="btn-home-arcade">⚡ Аркада 60 сек</button>
+        <button type="button" class="btn btn-tool" id="btn-home-memory">🧠 Найди пару</button>
+        <button type="button" class="btn btn-tool" id="btn-home-collection">🎁 Коллекция</button>
+        <button type="button" class="btn btn-tool" id="btn-home-chest">🧰 Открыть сундук</button>
       </div>
     </section>
 
     <section id="screen-mode" class="screen" hidden aria-label="Режим игры">
       <div class="mode-actions">
         <button type="button" class="btn btn-mode-lg boss" id="btn-mode-boss">⚔ Босс-арена</button>
+        <button type="button" class="btn btn-mode-lg" id="btn-mode-chaos">🌀 Хаос-режим</button>
         <button type="button" class="btn btn-mode-lg" id="btn-mode-campaign">📖 Кампания</button>
         <button type="button" class="btn btn-mode-lg" id="btn-mode-arcade">⚡ Аркада</button>
         <button type="button" class="btn btn-mode-lg bot" id="btn-mode-bot">Играть с ботом</button>
@@ -2634,6 +2806,31 @@
       <button type="button" class="btn btn-play-hero" id="btn-wheel-spin">Крутить!</button>
       <p id="wheel-result" style="margin:0.75rem 0 0;min-height:1.4em;font-weight:700"></p>
       <button type="button" class="btn btn-tool btn-back-small" id="btn-wheel-back" style="margin-top:0.85rem">Назад</button>
+    </section>
+
+    <section id="screen-chaos" class="screen" hidden aria-label="Хаос-режим">
+      <h1 style="margin:0 0 0.4rem;font-size:clamp(1.4rem,4vw,1.8rem)">Хаос-режим</h1>
+      <p style="margin:0 0 0.75rem;max-width:36ch">Каждая партия — сюрприз: туман, клад, блиц, двойной XP и другие безумства.</p>
+      <button type="button" class="btn btn-play-hero" id="btn-chaos-start">Крутить хаос!</button>
+      <button type="button" class="btn btn-tool btn-back-small" id="btn-chaos-back" style="margin-top:0.85rem">Назад</button>
+    </section>
+
+    <section id="screen-collection" class="screen" hidden aria-label="Коллекция">
+      <h1 style="margin:0 0 0.35rem;font-size:clamp(1.4rem,4vw,1.8rem)">Коллекция</h1>
+      <p id="collection-keys" style="margin:0 0 0.75rem">Ключи: 0</p>
+      <h3 style="margin:0 0 0.35rem">Титулы</h3>
+      <div class="collection-grid" id="title-list"></div>
+      <h3 style="margin:0.85rem 0 0.35rem">Доски</h3>
+      <div class="collection-grid" id="board-skin-list"></div>
+      <button type="button" class="btn btn-tool btn-back-small" id="btn-collection-back" style="margin-top:0.85rem">Назад</button>
+    </section>
+
+    <section id="screen-memory" class="screen" hidden aria-label="Найди пару">
+      <h1 style="margin:0 0 0.35rem;font-size:clamp(1.4rem,4vw,1.8rem)">Найди пару</h1>
+      <p id="memory-status" style="margin:0">Найди все пары фигур</p>
+      <div class="memory-grid" id="memory-grid"></div>
+      <button type="button" class="btn btn-play-hero" id="btn-memory-restart">Заново</button>
+      <button type="button" class="btn btn-tool btn-back-small" id="btn-memory-back" style="margin-top:0.85rem">Назад</button>
     </section>
 
     
@@ -2715,6 +2912,7 @@
         <div class="arcade-stat" id="arcade-time">60</div>
         <div class="arcade-stat" id="arcade-score">0</div>
       </div>
+      <div class="chaos-banner" id="chaos-banner" hidden></div>
       <div class="power-bar" id="power-bar" hidden aria-label="Суперсилы">
         <button type="button" class="power-btn" data-power="freeze" id="power-freeze">❄️ Заморозка</button>
         <button type="button" class="power-btn" data-power="golden" id="power-golden">✨ Золотой ход</button>
@@ -2767,15 +2965,16 @@
     </section>
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.5/peerjs.min.js"></script>
-    <script src="accounts.js?v=1.15.0"></script>
-    <script src="chess.js?v=1.15.0"></script>
-    <script src="network.js?v=1.15.0"></script>
-    <script src="celebrate.js?v=1.15.0"></script>
-    <script src="bot.js?v=1.15.0"></script>
-    <script src="teacher.js?v=1.15.0"></script>
-    <script src="music.js?v=1.15.0"></script>
-    <script src="sfx.js?v=1.15.0"></script>
-    <script src="extras.js?v=1.15.0"></script>
-    <script src="app.js?v=1.15.0"></script>
+    <script src="accounts.js?v=1.16.0"></script>
+    <script src="chess.js?v=1.16.0"></script>
+    <script src="network.js?v=1.16.0"></script>
+    <script src="celebrate.js?v=1.16.0"></script>
+    <script src="bot.js?v=1.16.0"></script>
+    <script src="teacher.js?v=1.16.0"></script>
+    <script src="music.js?v=1.16.0"></script>
+    <script src="sfx.js?v=1.16.0"></script>
+    <script src="extras.js?v=1.16.0"></script>
+    <script src="fun.js?v=1.16.0"></script>
+    <script src="app.js?v=1.16.0"></script>
   </body>
 </html>
