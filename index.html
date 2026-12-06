@@ -466,7 +466,26 @@
         text-underline-offset: 2px;
       }
 
-      .info-link:hover {
+      .help-link {
+        position: fixed;
+        top: 12px;
+        right: 92px;
+        z-index: 20;
+        margin: 0;
+        padding: 0;
+        border: 0;
+        background: transparent;
+        color: var(--muted);
+        font: inherit;
+        font-size: 0.72rem;
+        letter-spacing: 0.02em;
+        cursor: pointer;
+        text-decoration: underline;
+        text-underline-offset: 2px;
+      }
+
+      .info-link:hover,
+      .help-link:hover {
         color: #cbd5e1;
       }
 
@@ -488,6 +507,66 @@
 
       .info-popover[hidden] {
         display: none !important;
+      }
+
+      .help-modal {
+        position: fixed;
+        inset: 0;
+        z-index: 70;
+        display: grid;
+        place-items: center;
+        padding: 1rem;
+        background: rgba(2, 6, 23, 0.72);
+      }
+
+      .help-modal[hidden] {
+        display: none !important;
+      }
+
+      .help-card {
+        width: min(92vw, 440px);
+        max-height: min(88vh, 640px);
+        overflow: auto;
+        padding: 1.25rem 1.2rem 1.1rem;
+        border-radius: 16px;
+        background: color-mix(in srgb, var(--panel) 96%, transparent);
+        border: 1px solid color-mix(in srgb, white 14%, transparent);
+        box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+        text-align: left;
+      }
+
+      .help-card h2 {
+        margin: 0 0 0.85rem;
+        font-size: 1.25rem;
+      }
+
+      .help-card h3 {
+        margin: 1rem 0 0.35rem;
+        font-size: 1.02rem;
+        color: #7dd3fc;
+      }
+
+      .help-card p,
+      .help-card li {
+        margin: 0 0 0.45rem;
+        color: #e2e8f0;
+        font-size: 0.92rem;
+        line-height: 1.45;
+      }
+
+      .help-card ol {
+        margin: 0.2rem 0 0.55rem;
+        padding-left: 1.2rem;
+      }
+
+      .help-card .help-note {
+        color: var(--muted);
+        font-size: 0.85rem;
+      }
+
+      .help-actions {
+        margin-top: 1rem;
+        display: grid;
       }
 
 
@@ -1039,7 +1118,7 @@
       .account-btn {
         position: fixed;
         top: 12px;
-        right: 110px;
+        right: 168px;
         z-index: 20;
         appearance: none;
         border: 1px solid color-mix(in srgb, white 14%, transparent);
@@ -1204,7 +1283,7 @@
     </style>
   </head>
   <body>
-    <p class="version" id="app-version">v1.8.0</p>
+    <p class="version" id="app-version">v1.8.1</p>
     
     <button type="button" class="account-btn" id="account-btn">аккаунт</button>
     <div class="account-modal" id="account-modal" hidden>
@@ -1259,9 +1338,40 @@
       </div>
     </div>
 
+    <button type="button" class="help-link" id="help-link">справка</button>
     <button type="button" class="info-link" id="info-link">информация</button>
     <div class="info-popover" id="info-popover" hidden role="dialog" aria-label="Информация">
       Создатель: Шелудько Арсений
+    </div>
+    <div class="help-modal" id="help-modal" hidden>
+      <div class="help-card" role="dialog" aria-labelledby="help-title">
+        <h2 id="help-title">Справка</h2>
+
+        <h3>Что такое вилка</h3>
+        <p>
+          Вилка — когда одна твоя фигура одновременно бьёт две (или больше) фигуры соперника.
+          Особенно сильна вилка конём: конь прыгает так, что король и ферзь (или две сильные фигуры)
+          оказываются под ударом сразу. Соперник успеет спасти только одну — вторую ты заберёшь.
+        </p>
+        <p class="help-note">Пример: конь бьёт и короля, и ферзя — это королевская вилка.</p>
+
+        <h3>Как поставить детский мат</h3>
+        <p>Детский мат — быстрый мат в начале партии ударом ферзя на поле f7 (у чёрных) или f2 (у белых).</p>
+        <ol>
+          <li>Ход 1: пешка e2 → e4 (открываешь дорогу ферзю и слону).</li>
+          <li>Ход 2: слон f1 → c4 (смотрит на слабое поле f7 рядом с королём).</li>
+          <li>Ход 3: ферзь d1 → h5 (целится в f7 и часто ещё в e5).</li>
+          <li>Если соперник не защитился — ферзь бьёт на f7: мат!</li>
+        </ol>
+        <p class="help-note">
+          Важно: сам так не зевай. От детского мата часто спасают ходы вроде g6, Qe7 или атака на ферзя.
+          Учитель в игре подскажет, если увидит эту схему.
+        </p>
+
+        <div class="help-actions">
+          <button type="button" class="btn btn-tool" id="help-close">Закрыть</button>
+        </div>
+      </div>
     </div>
     <button type="button" class="style-toggle" id="style-toggle" aria-expanded="true" aria-controls="style-panel">стиль</button>
     <aside class="style-panel" id="style-panel" aria-label="Стиль фигур">
@@ -1348,12 +1458,12 @@
     </section>
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.5/peerjs.min.js"></script>
-    <script src="accounts.js?v=1.8.0"></script>
-    <script src="chess.js?v=1.8.0"></script>
-    <script src="network.js?v=1.8.0"></script>
-    <script src="celebrate.js?v=1.8.0"></script>
-    <script src="bot.js?v=1.8.0"></script>
-    <script src="teacher.js?v=1.8.0"></script>
-    <script src="app.js?v=1.8.0"></script>
+    <script src="accounts.js?v=1.8.1"></script>
+    <script src="chess.js?v=1.8.1"></script>
+    <script src="network.js?v=1.8.1"></script>
+    <script src="celebrate.js?v=1.8.1"></script>
+    <script src="bot.js?v=1.8.1"></script>
+    <script src="teacher.js?v=1.8.1"></script>
+    <script src="app.js?v=1.8.1"></script>
   </body>
 </html>

@@ -199,6 +199,9 @@
   const analyzePos = document.getElementById("analyze-pos");
   const infoLink = document.getElementById("info-link");
   const infoPopover = document.getElementById("info-popover");
+  const helpLink = document.getElementById("help-link");
+  const helpModal = document.getElementById("help-modal");
+  const helpClose = document.getElementById("help-close");
   const styleOptions = document.getElementById("style-options");
   const stylePanel = document.getElementById("style-panel");
   const styleToggle = document.getElementById("style-toggle");
@@ -1390,7 +1393,17 @@
 
   function toggleInfo(event) {
     event.stopPropagation();
+    if (helpModal) helpModal.hidden = true;
     infoPopover.hidden = !infoPopover.hidden;
+  }
+
+  function openHelp() {
+    if (infoPopover) infoPopover.hidden = true;
+    if (helpModal) helpModal.hidden = false;
+  }
+
+  function closeHelp() {
+    if (helpModal) helpModal.hidden = true;
   }
 
   styleToggle.addEventListener("click", () => {
@@ -1411,6 +1424,13 @@
   });
 
   infoLink.addEventListener("click", toggleInfo);
+  if (helpLink) helpLink.addEventListener("click", openHelp);
+  if (helpClose) helpClose.addEventListener("click", closeHelp);
+  if (helpModal) {
+    helpModal.addEventListener("click", (event) => {
+      if (event.target === helpModal) closeHelp();
+    });
+  }
   document.addEventListener("click", (event) => {
     if (infoPopover.hidden) return;
     if (event.target === infoLink || infoPopover.contains(event.target)) return;
