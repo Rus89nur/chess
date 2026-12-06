@@ -1501,8 +1501,11 @@
 
   function startNySnow() {
     const layer = document.getElementById("ny-snow");
+    const drift = document.getElementById("ny-drift");
+    const cardDrift = document.getElementById("ny-card-drift");
     if (!layer || layer.childElementCount) return;
-    const count = window.matchMedia("(max-width: 640px)").matches ? 28 : 42;
+
+    const count = window.matchMedia("(max-width: 640px)").matches ? 34 : 52;
     for (let i = 0; i < count; i++) {
       const flake = document.createElement("span");
       flake.className = "ny-flake";
@@ -1514,6 +1517,24 @@
       flake.style.opacity = String(0.35 + Math.random() * 0.55);
       layer.appendChild(flake);
     }
+
+    let driftH = 48;
+    let cardH = 16;
+    const driftMax = Math.min(160, Math.round(window.innerHeight * 0.22));
+    const cardMax = 34;
+    if (drift) drift.style.setProperty("--drift-h", driftH + "px");
+    if (cardDrift) cardDrift.style.setProperty("--card-drift-h", cardH + "px");
+
+    setInterval(() => {
+      if (drift && driftH < driftMax) {
+        driftH = Math.min(driftMax, driftH + 2);
+        drift.style.setProperty("--drift-h", driftH + "px");
+      }
+      if (cardDrift && cardH < cardMax) {
+        cardH = Math.min(cardMax, cardH + 0.6);
+        cardDrift.style.setProperty("--card-drift-h", cardH + "px");
+      }
+    }, 900);
   }
 
   const musicPlayer = ChessMusic.createMusicPlayer(
