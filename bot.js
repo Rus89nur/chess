@@ -101,6 +101,80 @@
     return score;
   }
 
+  /** Белые могут прямо сейчас дать детский мат Qxf7#? (ход белых) */
+  function whiteCanScholarsMateNow(game) {
+    const state = game.getState();
+    if (state.turn !== "w") return false;
+    const moves = listMoves(game, "w");
+    for (let i = 0; i < moves.length; i++) {
+      const m = moves[i];
+      const piece = state.board[m.from.r][m.from.c];
+      if (!piece || piece.type !== "q") continue;
+      if (m.to.r !== 1 || m.to.c !== 5) continue; // f7
+      game.move(m.from, m.to, "q");
+      const mate = game.getState().status === "checkmate";
+      game.undo();
+      if (mate) return true;
+    }
+    return false;
+  }
+
+  /** После нашего хода белые сразу ставят детский мат? */
+  function allowsScholarsMate(game, move) {
+    const ok = game.move(move.from, move.to, "q");
+    if (!ok || ok === false) return false;
+    const danger = whiteCanScholarsMateNow(game);
+    game.undo();
+    return danger;
+  }
+
+  /** Типичные защиты чёрных от ферзя на h5 / удара на f7. */
+  function scholarsDefenseBonus(board, move, levelId) {
+    if (levelId < 5) return 0;
+    const piece = board[move.from.r][move.from.c];
+    if (!piece || piece.color !== "b") return 0;
+
+    let whiteQueenOnH5 = false;
+    let whiteBishopOnC4 = false;
+    for (let r = 0; r < 8; r++) {
+      for (let c = 0; c < 8; c++) {
+        const p = board[r][c];
+        if (!p || p.color !== "w") continue;
+        if (p.type === "q" && r === 3 && c === 7) whiteQueenOnH5 = true;
+        if (p.type === "b" && r === 4 && c === 2) whiteBishopOnC4 = true;
+      }
+    }
+    if (!whiteQueenOnH5 && !whiteBishopOnC4) return 0;
+
+    // g7 → g6 — главная защита от Qh5
+    if (
+      piece.type === "p" &&
+      move.from.r === 1 &&
+      move.from.c === 6 &&
+      move.to.r === 2 &&
+      move.to.c === 6
+    ) {
+      return 220;
+    }
+    // Ферзь на e7 — защищает f7
+    if (
+      piece.type === "q" &&
+      move.to.r === 1 &&
+      move.to.c === 4
+    ) {
+      return 180;
+    }
+    // Конь на f6 — бьёт ферзя на h5
+    if (
+      piece.type === "n" &&
+      move.to.r === 2 &&
+      move.to.c === 5
+    ) {
+      return whiteQueenOnH5 ? 160 : 40;
+    }
+    return 0;
+  }
+
   function tacticsBonus(game, move, levelId) {
     if (levelId <= 2) return 0;
     let bonus = 0;
@@ -113,6 +187,8 @@
         else bonus += fork * 0.35;
       }
     }
+    bonus += scholarsDefenseBonus(game.getState().board, move, levelId);
+
     // Детский мат / мат ферзём на f2
     game.move(move.from, move.to, "q");
     const after = game.getState();
@@ -125,6 +201,10 @@
       after.board[6][5].type === "q"
     ) {
       bonus += levelId >= 4 ? 40 : 10;
+    }
+    // Уровни 5+: никогда не оставлять белым Qxf7#
+    if (levelId >= 5 && after.turn === "w" && whiteCanScholarsMateNow(game)) {
+      bonus -= 100000;
     }
     game.undo();
     return bonus;
@@ -223,13 +303,23 @@
       return moves[Math.floor(Math.random() * moves.length)];
     }
 
+    // Уровни 5–8: сначала отсекаем ходы, после которых возможен детский мат
+    let candidateMoves = moves;
+    if (level.id >= 5) {
+      const safe = [];
+      for (let i = 0; i < moves.length; i++) {
+        if (!allowsScholarsMate(game, moves[i])) safe.push(moves[i]);
+      }
+      if (safe.length) candidateMoves = safe;
+    }
+
     const board = game.getState().board;
-    const prelim = moves
+    const prelim = candidateMoves
       .map((move) => ({
         move,
         score:
           staticMoveScore(board, move) +
-          tacticsBonus(game, move, level.id) * (level.depth <= 0 ? 0.5 : 0) +
+          tacticsBonus(game, move, level.id) * (level.depth <= 0 ? 0.5 : 1) +
           Math.random() * level.noise,
       }))
       .sort((a, b) => b.score - a.score);
@@ -238,7 +328,7 @@
     const pool = prelim.slice(0, poolSize);
 
     if (level.depth <= 0) {
-      if (Math.random() < level.blunderChance) {
+      if (level.id < 5 && Math.random() < level.blunderChance) {
         return pool[Math.floor(Math.random() * pool.length)].move;
       }
       return pool[0].move;
@@ -254,7 +344,8 @@
       }))
       .sort((a, b) => b.score - a.score);
 
-    if (Math.random() < level.blunderChance) {
+    // На 5+ не «зеваем» защиту случайным блефом
+    if (level.id < 5 && Math.random() < level.blunderChance) {
       const weak = ranked.slice(0, Math.min(3, ranked.length));
       return weak[Math.floor(Math.random() * weak.length)].move;
     }
