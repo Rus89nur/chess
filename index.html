@@ -48,19 +48,24 @@
 
       .ny-bg-tree {
         position: absolute;
-        left: max(0.5rem, 2vw);
-        bottom: calc(var(--drift-h, 64px) - 8px);
-        width: min(38vw, 300px);
-        height: min(72vh, 560px);
-        opacity: 1;
+        left: max(0.25rem, 1.5vw);
+        bottom: calc(var(--drift-h, 64px) - 6px);
+        width: min(42vw, 340px);
         z-index: 1;
+        filter: drop-shadow(0 12px 22px rgba(0, 0, 0, 0.35));
+      }
+
+      .ny-bg-tree img {
+        display: block;
+        width: 100%;
+        height: auto;
+        object-fit: contain;
       }
 
       @media (max-width: 720px) {
         .ny-bg-tree {
-          width: min(46vw, 190px);
-          height: min(48vh, 320px);
-          left: 0.25rem;
+          width: min(48vw, 200px);
+          left: 0.15rem;
         }
 
         body {
@@ -71,108 +76,10 @@
       @media (min-width: 900px) {
         body {
           justify-items: end;
-          padding-left: min(42vw, 360px);
+          padding-left: min(44vw, 380px);
           padding-right: max(2rem, 6vw);
         }
       }
-
-      .ny-tree {
-        position: relative;
-        width: 100%;
-        height: 100%;
-      }
-
-      .ny-tree-star {
-        position: absolute;
-        left: 50%;
-        top: 2%;
-        transform: translateX(-50%);
-        font-size: clamp(1.4rem, 4vw, 2.2rem);
-        filter: drop-shadow(0 0 10px rgba(250, 204, 21, 0.85));
-        animation: ny-twinkle 2.2s ease-in-out infinite;
-        z-index: 3;
-      }
-
-      .ny-tree-layer {
-        position: absolute;
-        left: 50%;
-        transform: translateX(-50%);
-        width: 0;
-        height: 0;
-        border-left: solid transparent;
-        border-right: solid transparent;
-        border-bottom-style: solid;
-        filter: drop-shadow(0 8px 12px rgba(0, 0, 0, 0.25));
-      }
-
-      .ny-bg-tree .ny-tree-layer:nth-child(2) {
-        top: 8%;
-        border-left-width: 48px;
-        border-right-width: 48px;
-        border-bottom-width: 78px;
-        border-bottom-color: #14532d;
-      }
-
-      .ny-bg-tree .ny-tree-layer:nth-child(3) {
-        top: 22%;
-        border-left-width: 72px;
-        border-right-width: 72px;
-        border-bottom-width: 92px;
-        border-bottom-color: #166534;
-      }
-
-      .ny-bg-tree .ny-tree-layer:nth-child(4) {
-        top: 40%;
-        border-left-width: 98px;
-        border-right-width: 98px;
-        border-bottom-width: 108px;
-        border-bottom-color: #15803d;
-      }
-
-      .ny-bg-tree .ny-tree-layer:nth-child(5) {
-        top: 58%;
-        border-left-width: 122px;
-        border-right-width: 122px;
-        border-bottom-width: 120px;
-        border-bottom-color: #16a34a;
-      }
-
-      .ny-bg-tree .ny-tree-trunk {
-        position: absolute;
-        left: 50%;
-        bottom: 2%;
-        width: 32px;
-        height: 56px;
-        transform: translateX(-50%);
-        background: linear-gradient(90deg, #6b3f1f, #8b5a2b 45%, #5c3317);
-        border-radius: 6px;
-        z-index: 1;
-      }
-
-      .ny-tree-trunk {
-        position: absolute;
-        left: 50%;
-        bottom: 4%;
-        width: 42px;
-        height: 70px;
-        transform: translateX(-50%);
-        background: linear-gradient(90deg, #6b3f1f, #8b5a2b 45%, #5c3317);
-        border-radius: 6px;
-        z-index: 1;
-      }
-
-      .ny-tree-bauble {
-        position: absolute;
-        width: 12px;
-        height: 12px;
-        border-radius: 50%;
-        box-shadow: 0 0 8px rgba(255, 255, 255, 0.35);
-        z-index: 2;
-      }
-
-      .ny-tree-bauble.r { background: #ef4444; }
-      .ny-tree-bauble.y { background: #fbbf24; }
-      .ny-tree-bauble.b { background: #38bdf8; }
 
       .ny-snow {
         position: absolute;
@@ -799,61 +706,25 @@
 
       .ny-card-tree {
         position: relative;
-        width: 86px;
-        height: 108px;
+        width: 112px;
         margin: 0 auto 1rem;
+        filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.18));
       }
 
-      .ny-card-tree .ny-tree-star {
-        top: 0;
-        font-size: 0.95rem;
-      }
-
-      .ny-card-tree .ny-tree-layer:nth-child(2) {
-        top: 10%;
-        border-left-width: 22px;
-        border-right-width: 22px;
-        border-bottom-width: 28px;
-        border-bottom-color: #14532d;
-      }
-
-      .ny-card-tree .ny-tree-layer:nth-child(3) {
-        top: 26%;
-        border-left-width: 32px;
-        border-right-width: 32px;
-        border-bottom-width: 34px;
-        border-bottom-color: #166534;
-      }
-
-      .ny-card-tree .ny-tree-layer:nth-child(4) {
-        top: 44%;
-        border-left-width: 42px;
-        border-right-width: 42px;
-        border-bottom-width: 38px;
-        border-bottom-color: #15803d;
-      }
-
-      .ny-card-tree .ny-tree-layer:nth-child(5) {
-        display: none;
-      }
-
-      .ny-card-tree .ny-tree-trunk {
-        width: 12px;
-        height: 18px;
-        bottom: 14%;
-      }
-
-      .ny-card-tree .ny-tree-bauble {
-        width: 7px;
-        height: 7px;
+      .ny-card-tree img {
+        display: block;
+        width: 100%;
+        height: auto;
+        position: relative;
+        z-index: 1;
       }
 
       .ny-card-drift {
         position: absolute;
         left: 50%;
-        bottom: 0;
-        width: 78px;
-        height: var(--card-drift-h, 16px);
+        bottom: 2%;
+        width: 92px;
+        height: var(--card-drift-h, 18px);
         transform: translateX(-50%);
         background:
           radial-gradient(ellipse 60% 100% at 50% 100%, #fff 0%, #f8fafc 55%, transparent 75%);
@@ -889,11 +760,6 @@
         color: #3f3f46;
         font-size: 1.02rem;
         line-height: 1.45;
-      }
-
-      @keyframes ny-twinkle {
-        0%, 100% { opacity: 0.7; transform: translateY(0); }
-        50% { opacity: 1; transform: translateY(-2px); }
       }
 
       .btn-play-hero {
@@ -1772,7 +1638,7 @@
     </style>
   </head>
   <body>
-    <p class="version" id="app-version">v1.10.7</p>
+    <p class="version" id="app-version">v1.10.8</p>
     <button type="button" class="music-toggle" id="music-toggle" aria-pressed="true">♪ музыка</button>
     <audio id="bg-music" loop preload="auto" playsinline>
       <source src="assets/audio/ny-bg.m4a" type="audio/mp4" />
@@ -1835,7 +1701,8 @@
     <button type="button" class="info-link" id="info-link">информация</button>
     <div class="info-popover" id="info-popover" hidden role="dialog" aria-label="Информация">
       Создатель: Шелудько Арсений<br />
-      Музыка: Jingle Bells (ChristmasSongs, CC0)
+      Музыка: Jingle Bells (ChristmasSongs, CC0)<br />
+      Ёлка: Wikimedia Commons (CC BY-SA)
     </div>
     <div class="help-modal" id="help-modal" hidden>
       <div class="help-card" role="dialog" aria-labelledby="help-title">
@@ -1879,20 +1746,7 @@
 
     <div class="ny-scene" aria-hidden="true">
       <div class="ny-bg-tree">
-        <div class="ny-tree">
-          <div class="ny-tree-star">⭐</div>
-          <div class="ny-tree-layer"></div>
-          <div class="ny-tree-layer"></div>
-          <div class="ny-tree-layer"></div>
-          <div class="ny-tree-layer"></div>
-          <div class="ny-tree-trunk"></div>
-          <span class="ny-tree-bauble r" style="left:38%;top:28%"></span>
-          <span class="ny-tree-bauble y" style="left:58%;top:36%"></span>
-          <span class="ny-tree-bauble b" style="left:45%;top:48%"></span>
-          <span class="ny-tree-bauble r" style="left:62%;top:55%"></span>
-          <span class="ny-tree-bauble y" style="left:34%;top:62%"></span>
-          <span class="ny-tree-bauble b" style="left:52%;top:70%"></span>
-        </div>
+        <img src="assets/ny/tree.png" alt="" width="400" height="512" decoding="async" />
       </div>
       <div class="ny-snow" id="ny-snow"></div>
       <div class="ny-drift" id="ny-drift"></div>
@@ -1901,17 +1755,7 @@
     <section id="screen-home" class="screen" aria-label="Новогоднее лобби">
       <p class="ny-tag">Новый год · Шахматы</p>
       <div class="ny-card-tree" aria-hidden="true">
-        <div class="ny-tree">
-          <div class="ny-tree-star">⭐</div>
-          <div class="ny-tree-layer"></div>
-          <div class="ny-tree-layer"></div>
-          <div class="ny-tree-layer"></div>
-          <div class="ny-tree-layer"></div>
-          <div class="ny-tree-trunk"></div>
-          <span class="ny-tree-bauble r" style="left:36%;top:32%"></span>
-          <span class="ny-tree-bauble y" style="left:58%;top:46%"></span>
-          <span class="ny-tree-bauble b" style="left:44%;top:58%"></span>
-        </div>
+        <img src="assets/ny/tree-small.png" alt="" width="140" height="179" decoding="async" />
         <div class="ny-card-drift" id="ny-card-drift"></div>
       </div>
       <p class="ny-lead">Праздничное лобби: сыграй партию под снег и гирлянду.</p>
@@ -1995,13 +1839,13 @@
     </section>
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.5/peerjs.min.js"></script>
-    <script src="accounts.js?v=1.10.7"></script>
-    <script src="chess.js?v=1.10.7"></script>
-    <script src="network.js?v=1.10.7"></script>
-    <script src="celebrate.js?v=1.10.7"></script>
-    <script src="bot.js?v=1.10.7"></script>
-    <script src="teacher.js?v=1.10.7"></script>
-    <script src="music.js?v=1.10.7"></script>
-    <script src="app.js?v=1.10.7"></script>
+    <script src="accounts.js?v=1.10.8"></script>
+    <script src="chess.js?v=1.10.8"></script>
+    <script src="network.js?v=1.10.8"></script>
+    <script src="celebrate.js?v=1.10.8"></script>
+    <script src="bot.js?v=1.10.8"></script>
+    <script src="teacher.js?v=1.10.8"></script>
+    <script src="music.js?v=1.10.8"></script>
+    <script src="app.js?v=1.10.8"></script>
   </body>
 </html>
