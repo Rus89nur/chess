@@ -2,7 +2,7 @@
   "use strict";
 
   const STORAGE_KEY = "chess-music-on";
-  const DEFAULT_VOLUME = 0.38;
+  const DEFAULT_VOLUME = 0.45;
 
   function createMusicPlayer(audioEl, buttonEl) {
     if (!audioEl || !buttonEl) {
