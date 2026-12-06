@@ -442,6 +442,21 @@
     return check ? "check" : "playing";
   }
 
+  /** Куда бьёт фигура (для вилок/тактики), без проверки шаха. */
+  function attackSquares(board, r, c) {
+    const piece = board[r][c];
+    if (!piece) return [];
+    const fake = {
+      board,
+      turn: piece.color,
+      castling: { wK: false, wQ: false, bK: false, bQ: false },
+      ep: null,
+    };
+    return pseudoMoves(fake, r, c)
+      .filter((m) => piece.type !== "p" || m.capture || m.enPassant)
+      .map((m) => ({ r: m.to.r, c: m.to.c }));
+  }
+
   function createGame(fen = START_FEN) {
     let state = parseFen(fen);
     const history = [];
@@ -481,9 +496,19 @@
         state = parseFen(newFen);
         history.length = 0;
       },
+      historyLength() {
+        return history.length;
+      },
       sq,
     };
   }
 
-  global.ChessGame = { createGame, sq, parseSq, FILES, START_FEN };
+  global.ChessGame = {
+    createGame,
+    sq,
+    parseSq,
+    FILES,
+    START_FEN,
+    attackSquares,
+  };
 })(typeof window !== "undefined" ? window : globalThis);

@@ -190,6 +190,13 @@
   const levelName = document.getElementById("level-name");
   const levelSelect = document.getElementById("level-select");
   const boardMeta = document.querySelector(".board-meta");
+  const levelMeta = document.getElementById("level-meta");
+  const btnAnalyze = document.getElementById("btn-analyze");
+  const analyzeBar = document.getElementById("analyze-bar");
+  const btnAnalyzePrev = document.getElementById("btn-analyze-prev");
+  const btnAnalyzeNext = document.getElementById("btn-analyze-next");
+  const btnAnalyzeExit = document.getElementById("btn-analyze-exit");
+  const analyzePos = document.getElementById("analyze-pos");
   const infoLink = document.getElementById("info-link");
   const infoPopover = document.getElementById("info-popover");
   const styleOptions = document.getElementById("style-options");
@@ -236,6 +243,11 @@
   let mateEffect = null;
   let pieceStyle = "classic";
   let previewStyle = null;
+  let gameLog = [];
+  let analyzeMode = false;
+  let analyzeReviews = [];
+  let analyzeIndex = -1;
+  let analyzeSourceMode = "bot";
 
 
 
@@ -784,6 +796,7 @@
   }
 
   function statusText(state) {
+    if (analyzeMode) return "Анализ партии";
     if (state.status === "checkmate") {
       if (playMode === "bot") {
         return state.turn === "w" ? "Мат. Победил бот" : "Мат. Вы победили!";
@@ -820,7 +833,7 @@
   }
 
   function setTeacherComment(review) {
-    if (!teacherOn) return;
+    if (!teacherOn && !analyzeMode) return;
     teacherText.innerHTML = "";
     if (review) {
       const grade = document.createElement("span");
@@ -830,9 +843,10 @@
       teacherText.appendChild(document.createTextNode(" " + review.text));
       teacherHint.textContent = review.hint || "";
     } else {
-      teacherText.textContent =
-        playMode === "bot"
-          ? "Включено. Буду честно разносить слабые ходы и хвалить сильные."
+      teacherText.textContent = analyzeMode
+        ? "Листай ходы — разберу партию."
+        : playMode === "bot"
+          ? "Включено. Смотрю вилки, детский мат и зевки."
           : playMode === "network"
             ? "Включено. Оцениваю ходы в сетевой партии."
             : "Включено. Оцениваю ходы белых и чёрных на одном экране.";
@@ -970,7 +984,22 @@
     });
   }
 
+  function moveLabel(entry, index) {
+    const n = Math.floor(index / 2) + 1;
+    const piece = entry.piece || "";
+    const from = ChessGame.sq(entry.from.r, entry.from.c);
+    const to = ChessGame.sq(entry.to.r, entry.to.c);
+    const prefix = entry.side === "w" ? n + ". " : n + "... ";
+    return prefix + (piece ? piece + " " : "") + from + "→" + to;
+  }
+
+  function syncAnalyzeButton() {
+    if (!btnAnalyze) return;
+    btnAnalyze.hidden = analyzeMode || gameLog.length < 1;
+  }
+
   function reviewAndShow(before, move, side, alternatives) {
+    if (analyzeMode) return;
     if (!teacherOn) return;
     const after = game.getState();
     const review = ChessTeacher.commentMove({
@@ -981,8 +1010,110 @@
       game,
       alternatives,
       vsBot: playMode === "bot",
+      moveIndex: gameLog.length,
     });
     setTeacherComment(review);
+  }
+
+  function recordMove(move, side, beforePiece) {
+    gameLog.push({
+      from: { r: move.from.r, c: move.from.c },
+      to: { r: move.to.r, c: move.to.c },
+      promotion: Boolean(move.promotion),
+      enPassant: Boolean(move.enPassant),
+      castle: Boolean(move.castle),
+      side,
+      piece: beforePiece ? ChessTeacher.NAMES[beforePiece.type] : "",
+      vsBot: playMode === "bot",
+    });
+    syncAnalyzeButton();
+  }
+
+  function showAnalyzeAt(index) {
+    if (!analyzeReviews.length) return;
+    analyzeIndex = Math.max(-1, Math.min(index, analyzeReviews.length - 1));
+    game = ChessGame.createGame();
+    lastMove = null;
+    mateEffect = null;
+    clearSelection();
+
+    for (let i = 0; i <= analyzeIndex; i++) {
+      const m = gameLog[i];
+      game.move(m.from, m.to, "q");
+      if (i === analyzeIndex) {
+        lastMove = { from: { ...m.from }, to: { ...m.to } };
+      }
+    }
+
+    if (analyzePos) {
+      analyzePos.textContent =
+        analyzeIndex < 0
+          ? "Старт"
+          : moveLabel(gameLog[analyzeIndex], analyzeIndex) +
+            " · " +
+            (analyzeIndex + 1) +
+            "/" +
+            analyzeReviews.length;
+    }
+    if (btnAnalyzePrev) btnAnalyzePrev.disabled = analyzeIndex < 0;
+    if (btnAnalyzeNext) {
+      btnAnalyzeNext.disabled = analyzeIndex >= analyzeReviews.length - 1;
+    }
+
+    renderBoard();
+    teacherOn = true;
+    btnTeacher.classList.add("is-on");
+    btnTeacher.setAttribute("aria-pressed", "true");
+    teacherPanel.hidden = false;
+    if (analyzeIndex < 0) {
+      setTeacherComment({
+        grade: "ok",
+        gradeLabel: "Старт",
+        text: "Начало партии. Листай ходы — разберу вилки, детский мат и ошибки.",
+        hint: "Ищи вилки конём и не зевай f7 — классика детского мата.",
+      });
+    } else {
+      setTeacherComment(analyzeReviews[analyzeIndex]);
+    }
+  }
+
+  function enterAnalyze() {
+    if (gameLog.length < 1) return;
+    clearBotTimer();
+    analyzeSourceMode = playMode;
+    analyzeMode = true;
+    busy = false;
+    const result = ChessTeacher.analyzeGame(gameLog);
+    analyzeReviews = result.reviews || [];
+    if (analyzeBar) analyzeBar.hidden = false;
+    if (btnAnalyze) btnAnalyze.hidden = true;
+    if (levelMeta) levelMeta.hidden = true;
+    showAnalyzeAt(analyzeReviews.length - 1);
+  }
+
+  function exitAnalyze() {
+    analyzeMode = false;
+    if (analyzeBar) analyzeBar.hidden = true;
+    if (levelMeta) levelMeta.hidden = playMode !== "bot";
+    syncAnalyzeButton();
+    // восстановить финальную позицию партии
+    game = ChessGame.createGame();
+    lastMove = null;
+    for (let i = 0; i < gameLog.length; i++) {
+      const m = gameLog[i];
+      game.move(m.from, m.to, "q");
+      lastMove = { from: { ...m.from }, to: { ...m.to } };
+    }
+    clearSelection();
+    renderBoard();
+    if (teacherOn) {
+      setTeacherComment({
+        grade: "ok",
+        gradeLabel: "Разбор",
+        text: "Анализ закрыт. Можно снова листать партию кнопкой «Анализ партии».",
+        hint: "",
+      });
+    }
   }
 
   async function performMove(move, side, alternatives) {
@@ -1014,7 +1145,10 @@
     }
 
     lastMove = { from: { ...move.from }, to: { ...move.to } };
-    reviewAndShow(before, move, side, alts);
+    if (!analyzeMode) {
+      recordMove(move, side, piece);
+      reviewAndShow(before, move, side, alts);
+    }
     renderBoard();
 
     if (
@@ -1030,8 +1164,10 @@
       const loser = game.getState().turn;
       await animateCheckmateDefeat(loser);
       await handleGameEnd("mate", loser);
+      syncAnalyzeButton();
     } else if (result.status === "stalemate") {
       await handleGameEnd("draw");
+      syncAnalyzeButton();
     }
 
     busy = false;
@@ -1040,7 +1176,7 @@
   }
 
   function scheduleBotMove() {
-    if (!vsBot) return;
+    if (!vsBot || analyzeMode) return;
     clearBotTimer();
     const state = game.getState();
     if (
@@ -1079,7 +1215,7 @@
   }
 
   async function onSquareClick(event) {
-    if (!game || busy) return;
+    if (!game || busy || analyzeMode) return;
 
     const state = game.getState();
     if (state.status === "checkmate" || state.status === "stalemate") return;
@@ -1124,14 +1260,21 @@
 
   function startGame(mode, options) {
     clearBotTimer();
+    if (analyzeMode) exitAnalyze();
     playMode = mode;
     vsBot = mode === "bot";
     myColor = options && options.myColor ? options.myColor : null;
     game = ChessGame.createGame();
+    gameLog = [];
+    analyzeReviews = [];
+    analyzeIndex = -1;
     clearSelection();
     lastMove = null;
     mateEffect = null;
     busy = false;
+    if (levelMeta) levelMeta.hidden = mode !== "bot";
+    if (analyzeBar) analyzeBar.hidden = true;
+    syncAnalyzeButton();
     renderBoard();
     showBoard();
     if (teacherOn) setTeacherComment(null);
@@ -1220,6 +1363,10 @@
     if (event.key === "Enter") btnNetJoin.click();
   });
   btnBack.addEventListener("click", () => {
+    if (analyzeMode) {
+      exitAnalyze();
+      return;
+    }
     if (playMode === "network") {
       disconnectNetwork();
       showNetwork();
@@ -1228,7 +1375,18 @@
     if (playMode === "bot") showDifficulty();
     else showMode();
   });
-  btnTeacher.addEventListener("click", toggleTeacher);
+  btnTeacher.addEventListener("click", () => {
+    if (analyzeMode) return;
+    toggleTeacher();
+  });
+  if (btnAnalyze) btnAnalyze.addEventListener("click", enterAnalyze);
+  if (btnAnalyzePrev) {
+    btnAnalyzePrev.addEventListener("click", () => showAnalyzeAt(analyzeIndex - 1));
+  }
+  if (btnAnalyzeNext) {
+    btnAnalyzeNext.addEventListener("click", () => showAnalyzeAt(analyzeIndex + 1));
+  }
+  if (btnAnalyzeExit) btnAnalyzeExit.addEventListener("click", exitAnalyze);
 
   function toggleInfo(event) {
     event.stopPropagation();

@@ -84,7 +84,50 @@
     if (move.castle) score += 2.5;
     if (move.promotion) score += 80;
     score += centerScore(move.to.r, move.to.c) * 0.15;
+
+    // Угроза детского мата: ферзь на h4
+    const piece = board[move.from.r][move.from.c];
+    if (piece && piece.type === "q" && move.to.r === 4 && move.to.c === 7) {
+      score += 6;
+    }
+    // Слон на c5 — подготовка к удару на f2
+    if (piece && piece.type === "b" && move.to.r === 3 && move.to.c === 2) {
+      score += 2.5;
+    }
+    // Защита f2 конём на f6 при ферзе белых на h5 — для чёрных
+    if (piece && piece.type === "n" && move.to.r === 2 && move.to.c === 5) {
+      score += 1.5;
+    }
     return score;
+  }
+
+  function tacticsBonus(game, move, levelId) {
+    if (levelId <= 2) return 0;
+    let bonus = 0;
+    if (typeof ChessTeacher !== "undefined" && ChessTeacher.forkBonusForMove) {
+      const fork = ChessTeacher.forkBonusForMove(game, move);
+      // слабые боты реже «видят» вилку
+      if (fork) {
+        if (levelId >= 6) bonus += fork;
+        else if (levelId >= 4) bonus += fork * 0.7;
+        else bonus += fork * 0.35;
+      }
+    }
+    // Детский мат / мат ферзём на f2
+    game.move(move.from, move.to, "q");
+    const after = game.getState();
+    if (after.status === "checkmate") {
+      bonus += 500;
+    } else if (
+      move.to.r === 6 &&
+      move.to.c === 5 &&
+      after.board[6][5] &&
+      after.board[6][5].type === "q"
+    ) {
+      bonus += levelId >= 4 ? 40 : 10;
+    }
+    game.undo();
+    return bonus;
   }
 
   function listMoves(game, color) {
@@ -184,7 +227,10 @@
     const prelim = moves
       .map((move) => ({
         move,
-        score: staticMoveScore(board, move) + Math.random() * level.noise,
+        score:
+          staticMoveScore(board, move) +
+          tacticsBonus(game, move, level.id) * (level.depth <= 0 ? 0.5 : 0) +
+          Math.random() * level.noise,
       }))
       .sort((a, b) => b.score - a.score);
 
@@ -203,6 +249,7 @@
         move: item.move,
         score:
           deepScore(game, item.move, level.depth, level.branch) +
+          tacticsBonus(game, item.move, level.id) +
           (Math.random() * 2 - 1) * level.noise,
       }))
       .sort((a, b) => b.score - a.score);

@@ -370,8 +370,29 @@
         width: 100%;
         display: flex;
         justify-content: center;
+        align-items: center;
         gap: 0.75rem;
         flex-wrap: wrap;
+      }
+
+      .analyze-bar {
+        width: 100%;
+        display: grid;
+        grid-template-columns: auto 1fr auto auto;
+        gap: 0.45rem;
+        align-items: center;
+      }
+
+      .analyze-bar[hidden] {
+        display: none !important;
+      }
+
+      .analyze-pos {
+        margin: 0;
+        text-align: center;
+        font-size: 0.92rem;
+        font-weight: 650;
+        color: #cbd5e1;
       }
 
       .board-meta select {
@@ -1183,7 +1204,7 @@
     </style>
   </head>
   <body>
-    <p class="version" id="app-version">v1.7.2</p>
+    <p class="version" id="app-version">v1.8.0</p>
     
     <button type="button" class="account-btn" id="account-btn">аккаунт</button>
     <div class="account-modal" id="account-modal" hidden>
@@ -1302,10 +1323,17 @@
         </button>
       </div>
       <div class="board-meta">
-        <label>
+        <label id="level-meta">
           Уровень
           <select id="level-select" aria-label="Уровень сложности"></select>
         </label>
+        <button type="button" class="btn btn-tool" id="btn-analyze" hidden>Анализ партии</button>
+      </div>
+      <div class="analyze-bar" id="analyze-bar" hidden>
+        <button type="button" class="btn btn-tool" id="btn-analyze-prev">← Ход</button>
+        <p class="analyze-pos" id="analyze-pos">0 / 0</p>
+        <button type="button" class="btn btn-tool" id="btn-analyze-next">Ход →</button>
+        <button type="button" class="btn btn-tool" id="btn-analyze-exit">К игре</button>
       </div>
       <div class="board-wrap">
         <div class="board" id="board" role="grid" aria-label="Доска 8 на 8"></div>
@@ -1320,12 +1348,12 @@
     </section>
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.5/peerjs.min.js"></script>
-    <script src="accounts.js?v=1.7.2"></script>
-    <script src="chess.js?v=1.7.2"></script>
-    <script src="network.js?v=1.7.2"></script>
-    <script src="celebrate.js?v=1.7.2"></script>
-    <script src="bot.js?v=1.7.2"></script>
-    <script src="teacher.js?v=1.7.2"></script>
-    <script src="app.js?v=1.7.2"></script>
+    <script src="accounts.js?v=1.8.0"></script>
+    <script src="chess.js?v=1.8.0"></script>
+    <script src="network.js?v=1.8.0"></script>
+    <script src="celebrate.js?v=1.8.0"></script>
+    <script src="bot.js?v=1.8.0"></script>
+    <script src="teacher.js?v=1.8.0"></script>
+    <script src="app.js?v=1.8.0"></script>
   </body>
 </html>
