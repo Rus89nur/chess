@@ -1617,7 +1617,8 @@
 
   const musicPlayer = ChessMusic.createMusicPlayer(
     document.getElementById("bg-music"),
-    document.getElementById("music-toggle")
+    document.getElementById("music-toggle"),
+    document.getElementById("music-track")
   );
 
   function unlockMusicOnce() {

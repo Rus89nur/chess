@@ -1079,12 +1079,18 @@
         filter: brightness(0.48) saturate(0.85) contrast(1.2);
       }
 
-      .music-toggle {
+      .music-dock {
         position: fixed;
-        top: auto;
         bottom: 14px;
         left: 14px;
         z-index: 22;
+        display: flex;
+        align-items: center;
+        gap: 0.4rem;
+        max-width: calc(100vw - 7rem);
+      }
+
+      .music-toggle {
         appearance: none;
         border: 1px solid color-mix(in srgb, #fca5a5 50%, white 20%);
         background: color-mix(in srgb, #fff7ed 88%, #fecaca);
@@ -1097,6 +1103,7 @@
         letter-spacing: 0.03em;
         cursor: pointer;
         box-shadow: 0 8px 20px rgba(127, 29, 29, 0.18);
+        white-space: nowrap;
       }
 
       .music-toggle.is-on {
@@ -1107,6 +1114,38 @@
 
       .music-toggle:hover {
         filter: brightness(1.05);
+      }
+
+      .music-track {
+        appearance: none;
+        border: 1px solid color-mix(in srgb, #fca5a5 50%, white 20%);
+        background: color-mix(in srgb, #fff7ed 92%, #fecaca);
+        color: #7f1d1d;
+        border-radius: 999px;
+        padding: 0.35rem 0.7rem;
+        font: inherit;
+        font-size: 0.7rem;
+        font-weight: 700;
+        cursor: pointer;
+        box-shadow: 0 8px 20px rgba(127, 29, 29, 0.14);
+        max-width: 11rem;
+      }
+
+      .music-track:focus-visible {
+        outline: 2px solid #ef4444;
+        outline-offset: 1px;
+      }
+
+      .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border: 0;
       }
 
       .style-toggle {
@@ -1638,10 +1677,14 @@
     </style>
   </head>
   <body>
-    <p class="version" id="app-version">v1.10.9</p>
-    <button type="button" class="music-toggle" id="music-toggle" aria-pressed="true">♪ музыка</button>
+    <p class="version" id="app-version">v1.11.0</p>
+    <div class="music-dock">
+      <button type="button" class="music-toggle" id="music-toggle" aria-pressed="true">♪ музыка</button>
+      <label class="sr-only" for="music-track">Трек</label>
+      <select class="music-track" id="music-track" aria-label="Выбор музыки"></select>
+    </div>
     <audio id="bg-music" loop preload="auto" playsinline>
-      <source src="assets/audio/ny-bg.m4a" type="audio/mp4" />
+      <source src="assets/audio/jingle-bells.m4a" type="audio/mp4" />
     </audio>
     
     <button type="button" class="account-btn" id="account-btn">аккаунт</button>
@@ -1701,7 +1744,7 @@
     <button type="button" class="info-link" id="info-link">информация</button>
     <div class="info-popover" id="info-popover" hidden role="dialog" aria-label="Информация">
       Создатель: Шелудько Арсений<br />
-      Музыка: Jingle Bells (ChristmasSongs, CC0)
+      Музыка: Jingle Bells (CC0); It's Tiiiime — Cheerful Christmas Time (Tarush Singhal, CC0)
     </div>
     <div class="help-modal" id="help-modal" hidden>
       <div class="help-card" role="dialog" aria-labelledby="help-title">
@@ -1838,13 +1881,13 @@
     </section>
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.5/peerjs.min.js"></script>
-    <script src="accounts.js?v=1.10.9"></script>
-    <script src="chess.js?v=1.10.9"></script>
-    <script src="network.js?v=1.10.9"></script>
-    <script src="celebrate.js?v=1.10.9"></script>
-    <script src="bot.js?v=1.10.9"></script>
-    <script src="teacher.js?v=1.10.9"></script>
-    <script src="music.js?v=1.10.9"></script>
-    <script src="app.js?v=1.10.9"></script>
+    <script src="accounts.js?v=1.11.0"></script>
+    <script src="chess.js?v=1.11.0"></script>
+    <script src="network.js?v=1.11.0"></script>
+    <script src="celebrate.js?v=1.11.0"></script>
+    <script src="bot.js?v=1.11.0"></script>
+    <script src="teacher.js?v=1.11.0"></script>
+    <script src="music.js?v=1.11.0"></script>
+    <script src="app.js?v=1.11.0"></script>
   </body>
 </html>
