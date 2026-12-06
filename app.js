@@ -278,9 +278,15 @@
   let teacherOn = false;
   let difficulty = 3;
   let vsBot = true;
-  let playMode = "bot"; // bot | hotseat | network
+  let playMode = "bot"; // bot | hotseat | network | puzzle
   let myColor = null; // w | b | null
   let network = ChessNetwork.createNetwork();
+  let hintUsed = false;
+  let usedHintThisGame = false;
+  let puzzleMode = null;
+  let gameOver = false;
+  let rematchPending = false;
+  let customFen = null;
   let applyingNetworkMove = false;
   let mateEffect = null;
   let pieceStyle = "classic";
@@ -450,9 +456,20 @@
       won = didPlayerWin(loserColor);
       lost = didPlayerLose(loserColor);
     }
+    if (kind === "draw") {
+      ChessExtras.bumpRating("draw");
+      refreshExtrasPanel();
+      return;
+    }
     if (won) {
       const result = ChessAccounts.recordWin();
+      ChessExtras.bumpRating("win");
+      toastAchievement(ChessExtras.unlockAchievement("first_win"));
+      if (!usedHintThisGame) {
+        toastAchievement(ChessExtras.unlockAchievement("hintless"));
+      }
       refreshAccountButton();
+      refreshExtrasPanel();
       if (result && result.firstWin) {
         await ChessCelebrate.showFirstWinCelebration();
       }
@@ -460,7 +477,9 @@
     }
     if (lost) {
       ChessAccounts.recordLoss();
+      ChessExtras.bumpRating("loss");
       refreshAccountButton();
+      refreshExtrasPanel();
     }
   }
 
@@ -649,6 +668,7 @@
   function savePieceStyle(id) {
     if (!STYLES[id]) return;
     pieceStyle = id;
+    toastAchievement(ChessExtras.unlockAchievement("styles"));
     localStorage.setItem(STYLE_KEY, id);
     applyPieceStyle();
     if (ChessAccounts.currentUser()) {
@@ -937,6 +957,11 @@
         : "Ваш ход · ур. " + difficulty;
     }
 
+    if (playMode === "puzzle") {
+      if (puzzleMode && puzzleMode.goal) return puzzleMode.goal;
+      return state.status === "check" ? "Шах! Найди ход" : "Найди лучший ход";
+    }
+
     if (playMode === "network") {
       const mine = state.turn === myColor;
       const side = state.turn === "w" ? "белых" : "чёрных";
@@ -954,6 +979,7 @@
   function setTeacherComment(review) {
     if (!teacherOn && !analyzeMode) return;
     teacherText.innerHTML = "";
+    let speakText = "";
     if (review) {
       const grade = document.createElement("span");
       grade.className = "teacher-grade " + review.grade;
@@ -961,6 +987,13 @@
       teacherText.appendChild(grade);
       teacherText.appendChild(document.createTextNode(" " + review.text));
       teacherHint.textContent = review.hint || "";
+      speakText = (review.gradeLabel || "") + ". " + (review.text || "");
+      if (review.grade === "good" && /вилк/i.test(review.text || "")) {
+        toastAchievement(ChessExtras.unlockAchievement("fork"));
+      }
+      if (/детск/i.test(review.text || "")) {
+        toastAchievement(ChessExtras.unlockAchievement("scholar"));
+      }
     } else {
       teacherText.textContent = analyzeMode
         ? "Листай ходы — разберу партию."
@@ -971,6 +1004,32 @@
             : "Включено. Оцениваю ходы белых и чёрных на одном экране.";
       teacherHint.textContent = "";
     }
+    if (speakText) ChessExtras.speak(speakText);
+  }
+
+  function toastAchievement(meta) {
+    if (!meta) return;
+    const el = document.createElement("div");
+    el.className = "toast-ach";
+    el.textContent = "🏆 " + meta.title;
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 2600);
+    refreshExtrasPanel();
+  }
+
+  function renderMoveLog() {
+    const logEl = document.getElementById("move-log");
+    if (!logEl) return;
+    const lines = [];
+    for (let i = 0; i < gameLog.length; i += 2) {
+      const n = Math.floor(i / 2) + 1;
+      const w = gameLog[i] ? moveLabel(gameLog[i], i).replace(/^\d+\.?\s*/, "") : "";
+      const b = gameLog[i + 1]
+        ? moveLabel(gameLog[i + 1], i + 1).replace(/^\d+\.+\s*/, "")
+        : "";
+      lines.push(n + ". " + w + (b ? "  " + b : ""));
+    }
+    logEl.textContent = lines.length ? lines.join("\n") : "Ходов пока нет";
   }
 
   function renderBoard() {
@@ -1020,6 +1079,13 @@
           const span = document.createElement("span");
           span.className = "piece " + (piece.color === "w" ? "white" : "black");
           fillPieceVisual(span, piece, piece.color);
+          if (
+            state.status === "check" &&
+            piece.type === "k" &&
+            piece.color === state.turn
+          ) {
+            span.classList.add("in-check");
+          }
           if (
             mateEffect &&
             piece.type === "k" &&
@@ -1329,8 +1395,13 @@
     if (!analyzeMode) {
       recordMove(move, side, piece, promotionType);
       reviewAndShow(before, move, side, alts);
+      renderMoveLog();
     }
     renderBoard();
+
+    if (captured) ChessSfx.play("capture");
+    else ChessSfx.play("move");
+    if (result.status === "check") ChessSfx.play("check");
 
     if (
       playMode === "network" &&
@@ -1341,19 +1412,43 @@
       network.sendMove(move, promotionType);
     }
 
+    if (puzzleMode && puzzleMode.goodTo) {
+      const hit = puzzleMode.goodTo.some(
+        (t) => t.r === move.to.r && t.c === move.to.c
+      );
+      if (hit) {
+        statusEl.textContent = "Верно! Задание выполнено.";
+        ChessExtras.speak("Отлично! Задание выполнено.");
+        toastAchievement(ChessExtras.unlockAchievement("fork"));
+        puzzleMode = null;
+        gameOver = true;
+        showRematchButton(true);
+      }
+    }
+
     if (result.status === "checkmate") {
       const loser = game.getState().turn;
+      gameOver = true;
+      ChessSfx.play("mate");
       await animateCheckmateDefeat(loser);
       await handleGameEnd("mate", loser);
+      showRematchButton(true);
       syncAnalyzeButton();
     } else if (result.status === "stalemate") {
+      gameOver = true;
       await handleGameEnd("draw");
+      showRematchButton(true);
       syncAnalyzeButton();
     }
 
     busy = false;
     renderBoard();
     return result;
+  }
+
+  function showRematchButton(show) {
+    const btn = document.getElementById("btn-rematch");
+    if (btn) btn.hidden = !show;
   }
 
   function scheduleBotMove() {
@@ -1396,12 +1491,12 @@
   }
 
   async function onSquareClick(event) {
-    if (!game || busy || analyzeMode) return;
+    if (!game || busy || analyzeMode || gameOver) return;
 
     const state = game.getState();
     if (state.status === "checkmate" || state.status === "stalemate") return;
 
-    if (playMode === "bot" && state.turn !== "w") return;
+    if ((playMode === "bot" || playMode === "puzzle") && state.turn !== "w") return;
     if (playMode === "network" && myColor && state.turn !== myColor) return;
 
     const turn = state.turn;
@@ -1423,6 +1518,7 @@
       if (playMode === "network" && myColor && piece.color !== myColor) return;
       selected = { r, c };
       legalTargets = game.movesFrom(r, c);
+      ChessSfx.play("select");
       renderBoard();
       return;
     }
@@ -1446,7 +1542,9 @@
     playMode = mode;
     vsBot = mode === "bot";
     myColor = options && options.myColor ? options.myColor : null;
-    game = ChessGame.createGame();
+    customFen = options && options.fen ? options.fen : null;
+    puzzleMode = options && options.puzzle ? options.puzzle : null;
+    game = ChessGame.createGame(customFen || ChessGame.START_FEN);
     gameLog = [];
     analyzeReviews = [];
     analyzeIndex = -1;
@@ -1454,12 +1552,33 @@
     lastMove = null;
     mateEffect = null;
     busy = false;
+    gameOver = false;
+    rematchPending = false;
+    hintUsed = false;
+    usedHintThisGame = false;
+    showRematchButton(false);
     if (levelMeta) levelMeta.hidden = mode !== "bot";
     if (analyzeBar) analyzeBar.hidden = true;
+    const netChat = document.getElementById("net-chat");
+    if (netChat) netChat.hidden = mode !== "network";
+    const chatLog = document.getElementById("chat-log");
+    if (chatLog) chatLog.textContent = "";
     syncAnalyzeButton();
     renderBoard();
+    renderMoveLog();
     showBoard();
     if (teacherOn) setTeacherComment(null);
+    if (mode === "network") toastAchievement(ChessExtras.unlockAchievement("network"));
+    if (mode === "bot" && difficulty === 8) {
+      toastAchievement(ChessExtras.unlockAchievement("magnus"));
+    }
+    if (options && options.daily) {
+      toastAchievement(ChessExtras.unlockAchievement("daily"));
+    }
+    if (puzzleMode && puzzleMode.goal) {
+      statusEl.textContent = puzzleMode.goal;
+      ChessExtras.speak(puzzleMode.goal);
+    }
   }
 
   async function onNetworkMove(data) {
@@ -1485,6 +1604,15 @@
     }
   }
 
+  function appendChatLine(who, text) {
+    const log = document.getElementById("chat-log");
+    if (!log) return;
+    const line = document.createElement("div");
+    line.textContent = who + ": " + text;
+    log.appendChild(line);
+    log.scrollTop = log.scrollHeight;
+  }
+
   function setupNetworkHandlers() {
     network.on("status", (text) => setNetStatus(text, false));
     network.on("error", (text) => setNetStatus(text, true));
@@ -1500,12 +1628,216 @@
     network.on("move", (data) => {
       onNetworkMove(data);
     });
+    network.on("chat", ({ text }) => {
+      appendChatLine("Друг", text);
+    });
+    network.on("resign", () => {
+      if (gameOver) return;
+      gameOver = true;
+      statusEl.textContent = "Соперник сдался. Ты победил!";
+      ChessExtras.speak("Соперник сдался. Ты победил!");
+      handleGameEnd("mate", myColor === "w" ? "b" : "w");
+      showRematchButton(true);
+    });
+    network.on("drawOffer", () => {
+      const ok = window.confirm("Соперник предлагает ничью. Принять?");
+      network.sendDrawReply(!!ok);
+      if (ok) {
+        gameOver = true;
+        statusEl.textContent = "Ничья по соглашению";
+        handleGameEnd("draw");
+        showRematchButton(true);
+      }
+    });
+    network.on("drawReply", ({ accepted }) => {
+      if (accepted) {
+        gameOver = true;
+        statusEl.textContent = "Ничья по соглашению";
+        handleGameEnd("draw");
+        showRematchButton(true);
+      } else {
+        statusEl.textContent = "Соперник отклонил ничью";
+      }
+    });
+    network.on("rematch", () => {
+      rematchPending = true;
+      statusEl.textContent = "Соперник хочет реванш!";
+      showRematchButton(true);
+    });
     network.on("closed", () => {
       if (playMode === "network" && !boardScreen.hidden) {
         statusEl.textContent = "Соперник отключился";
       }
       setNetStatus("Связь разорвана", true);
     });
+  }
+
+  function refreshExtrasPanel() {
+    const season = ChessExtras.getSeasonTheme();
+    ["season-classic", "season-halloween", "season-summer"].forEach((cls) =>
+      document.body.classList.remove(cls)
+    );
+    if (season.bodyClass) document.body.classList.add(season.bodyClass);
+
+    const seasonSelect = document.getElementById("season-select");
+    if (seasonSelect) {
+      if (!seasonSelect.dataset.ready) {
+        seasonSelect.dataset.ready = "1";
+        ChessExtras.SEASONS.forEach((s) => {
+          const opt = document.createElement("option");
+          opt.value = s.id;
+          opt.textContent = s.label;
+          seasonSelect.appendChild(opt);
+        });
+        seasonSelect.addEventListener("change", () => {
+          ChessExtras.setSeason(seasonSelect.value);
+          refreshExtrasPanel();
+        });
+      }
+      seasonSelect.value = season.id;
+    }
+
+    const rating = ChessExtras.getRating();
+    const ratingEl = document.getElementById("rating-text");
+    if (ratingEl) {
+      ratingEl.textContent =
+        rating.name +
+        " · Elo " +
+        rating.elo +
+        " · " +
+        rating.wins +
+        "П / " +
+        rating.losses +
+        "Пр / " +
+        rating.draws +
+        "Н";
+    }
+    const ratingName = document.getElementById("rating-name");
+    if (ratingName && ratingName.value !== rating.name) {
+      ratingName.placeholder = rating.name;
+    }
+
+    const voiceBtn = document.getElementById("voice-toggle");
+    if (voiceBtn) {
+      voiceBtn.textContent = ChessExtras.isVoiceOn()
+        ? "Голос: вкл"
+        : "Голос: выкл";
+    }
+
+    const list = document.getElementById("achievements-list");
+    if (list) {
+      list.innerHTML = "";
+      ChessExtras.listAchievements().forEach((a) => {
+        const li = document.createElement("li");
+        li.textContent = (a.unlocked ? "✓ " : "○ ") + a.title;
+        if (!a.unlocked) li.style.opacity = "0.55";
+        list.appendChild(li);
+      });
+    }
+
+    const cards = document.getElementById("piece-cards");
+    const cardText = document.getElementById("piece-card-text");
+    if (cards && !cards.dataset.ready) {
+      cards.dataset.ready = "1";
+      ChessExtras.PIECE_CARDS.forEach((card) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "piece-card-btn";
+        btn.textContent = card.title;
+        btn.addEventListener("click", () => {
+          if (cardText) cardText.textContent = card.title + ": " + card.text;
+          teacherOn = true;
+          teacherPanel.hidden = false;
+          btnTeacher.setAttribute("aria-pressed", "true");
+          teacherText.textContent = card.title + ": " + card.text;
+          teacherHint.textContent = "";
+          ChessExtras.speak(card.title + ". " + card.text);
+        });
+        cards.appendChild(btn);
+      });
+    }
+  }
+
+  function showHint() {
+    if (!game || gameOver) return;
+    const state = game.getState();
+    if (playMode === "network" && myColor && state.turn !== myColor) return;
+    if ((playMode === "bot" || playMode === "puzzle") && state.turn !== "w") return;
+    const moves = collectMoves();
+    if (!moves.length) return;
+    const best =
+      ChessBot.pickMove(game, moves, Math.max(4, Math.min(difficulty || 4, 6))) ||
+      moves[0];
+    selected = { r: best.from.r, c: best.from.c };
+    legalTargets = moves
+      .filter((m) => m.from.r === best.from.r && m.from.c === best.from.c)
+      .map((m) => ({ r: m.to.r, c: m.to.c, promotion: m.promotion }));
+    hintUsed = true;
+    usedHintThisGame = true;
+    ChessSfx.play("hint");
+    renderBoard();
+    statusEl.textContent = "Подсказка: подумай про этот ход";
+    ChessExtras.speak("Подсказка: подумай про этот ход");
+  }
+
+  function resignGame() {
+    if (!game || gameOver || analyzeMode) return;
+    if (!window.confirm("Сдаться?")) return;
+    gameOver = true;
+    ChessSfx.play("mate");
+    if (playMode === "network" && network.isConnected()) {
+      network.sendResign();
+    }
+    const loser = myColor || game.getState().turn;
+    statusEl.textContent = "Ты сдался";
+    handleGameEnd("mate", loser);
+    showRematchButton(true);
+  }
+
+  function offerDraw() {
+    if (!game || gameOver || analyzeMode) return;
+    if (playMode === "network" && network.isConnected()) {
+      network.sendDrawOffer();
+      statusEl.textContent = "Предложение ничьи отправлено…";
+      return;
+    }
+    if (window.confirm("Завершить партию ничьей?")) {
+      gameOver = true;
+      statusEl.textContent = "Ничья";
+      handleGameEnd("draw");
+      showRematchButton(true);
+    }
+  }
+
+  function rematchGame() {
+    if (playMode === "network") {
+      if (network.isConnected()) network.sendRematch();
+      rematchPending = false;
+      startGame("network", { myColor });
+      return;
+    }
+    if (playMode === "bot") startGame("bot", customFen ? { fen: customFen, daily: true } : undefined);
+    else if (playMode === "hotseat") startGame("hotseat");
+    else if (playMode === "puzzle") startForkPuzzle();
+  }
+
+  function startDailyChallenge() {
+    const daily = ChessExtras.getDailyChallenge();
+    difficulty = daily.level;
+    syncLevelUI();
+    startGame("bot", { daily: true });
+    statusEl.textContent = daily.title + " — " + daily.blurb;
+    ChessExtras.speak(daily.title + ". " + daily.blurb);
+  }
+
+  function startForkPuzzle() {
+    const p = ChessExtras.getForkPuzzle();
+    startGame("puzzle", {
+      fen: p.fen,
+      puzzle: { goodTo: p.goodTo, goal: p.goal },
+      myColor: "w",
+    });
+    statusEl.textContent = p.goal;
   }
 
 
@@ -1767,4 +2099,100 @@
     if (event.target === infoLink || infoPopover.contains(event.target)) return;
     infoPopover.hidden = true;
   });
+
+  const btnSfxToggle = document.getElementById("sfx-toggle");
+  if (btnSfxToggle) {
+    const syncSfx = () => {
+      const on = ChessSfx.isEnabled();
+      btnSfxToggle.textContent = on ? "🔊 звуки" : "🔇 звуки";
+      btnSfxToggle.setAttribute("aria-pressed", on ? "true" : "false");
+      btnSfxToggle.classList.toggle("is-on", on);
+    };
+    syncSfx();
+    btnSfxToggle.addEventListener("click", () => {
+      ChessSfx.unlock();
+      ChessSfx.setEnabled(!ChessSfx.isEnabled());
+      syncSfx();
+      if (ChessSfx.isEnabled()) ChessSfx.play("move");
+    });
+  }
+
+  const btnResign = document.getElementById("btn-resign");
+  const btnDraw = document.getElementById("btn-draw");
+  const btnRematch = document.getElementById("btn-rematch");
+  const btnHint = document.getElementById("btn-hint");
+  if (btnResign) btnResign.addEventListener("click", resignGame);
+  if (btnDraw) btnDraw.addEventListener("click", offerDraw);
+  if (btnRematch) btnRematch.addEventListener("click", rematchGame);
+  if (btnHint) btnHint.addEventListener("click", showHint);
+
+  const chatInput = document.getElementById("chat-input");
+  const chatSend = document.getElementById("btn-chat-send");
+  function sendChat() {
+    if (!chatInput || !network.isConnected()) return;
+    const text = chatInput.value.trim();
+    if (!text) return;
+    network.sendChat(text);
+    appendChatLine("Ты", text);
+    ChessSfx.play("chat");
+    chatInput.value = "";
+  }
+  if (chatSend) chatSend.addEventListener("click", sendChat);
+  if (chatInput) {
+    chatInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") sendChat();
+    });
+  }
+
+  const btnExtras = document.getElementById("extras-toggle");
+  const extrasPanel = document.getElementById("extras-panel");
+  if (btnExtras && extrasPanel) {
+    btnExtras.addEventListener("click", () => {
+      extrasPanel.hidden = !extrasPanel.hidden;
+      btnExtras.textContent = extrasPanel.hidden ? "ещё ▸" : "ещё ▾";
+      refreshExtrasPanel();
+    });
+  }
+  const btnVoice = document.getElementById("voice-toggle");
+  if (btnVoice) {
+    btnVoice.addEventListener("click", () => {
+      ChessExtras.setVoiceOn(!ChessExtras.isVoiceOn());
+      refreshExtrasPanel();
+      if (ChessExtras.isVoiceOn()) ChessExtras.speak("Голос учителя включён");
+    });
+  }
+  const ratingNameInput = document.getElementById("rating-name");
+  if (ratingNameInput) {
+    ratingNameInput.addEventListener("change", () => {
+      ChessExtras.setRatingName(ratingNameInput.value);
+      ratingNameInput.value = "";
+      refreshExtrasPanel();
+    });
+  }
+  const btnDaily = document.getElementById("btn-daily");
+  if (btnDaily) {
+    btnDaily.addEventListener("click", () => {
+      if (extrasPanel) extrasPanel.hidden = true;
+      startDailyChallenge();
+    });
+  }
+  const btnFork = document.getElementById("btn-fork-puzzle");
+  if (btnFork) {
+    btnFork.addEventListener("click", () => {
+      if (extrasPanel) extrasPanel.hidden = true;
+      startForkPuzzle();
+    });
+  }
+
+  const modeDaily = document.getElementById("btn-mode-daily");
+  if (modeDaily) {
+    modeDaily.addEventListener("click", () => startDailyChallenge());
+  }
+  const modePuzzle = document.getElementById("btn-mode-puzzle");
+  if (modePuzzle) {
+    modePuzzle.addEventListener("click", () => startForkPuzzle());
+  }
+
+  document.addEventListener("pointerdown", () => ChessSfx.unlock(), { once: true });
+  refreshExtrasPanel();
 })();

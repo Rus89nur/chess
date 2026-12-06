@@ -509,6 +509,7 @@
     parseSq,
     FILES,
     START_FEN,
+    applyMove,
     attackSquares,
   };
 })(typeof window !== "undefined" ? window : globalThis);

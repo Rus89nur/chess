@@ -116,6 +116,11 @@
       ready: null,
       connected: null,
       move: null,
+      chat: null,
+      resign: null,
+      drawOffer: null,
+      drawReply: null,
+      rematch: null,
       status: null,
       error: null,
       closed: null,
@@ -179,6 +184,11 @@
           }
         }
         if (data.type === "move") emit("move", data);
+        if (data.type === "chat") emit("chat", data);
+        if (data.type === "resign") emit("resign", data);
+        if (data.type === "drawOffer") emit("drawOffer", data);
+        if (data.type === "drawReply") emit("drawReply", data);
+        if (data.type === "rematch") emit("rematch", data);
       });
 
       conn.on("close", () => {
@@ -450,6 +460,38 @@
       return true;
     }
 
+    function sendPayload(payload) {
+      if (!conn || !conn.open) return false;
+      try {
+        conn.send(payload);
+        return true;
+      } catch (_) {
+        return false;
+      }
+    }
+
+    function sendChat(text) {
+      const msg = String(text || "").trim().slice(0, 120);
+      if (!msg) return false;
+      return sendPayload({ type: "chat", text: msg, from: role });
+    }
+
+    function sendResign() {
+      return sendPayload({ type: "resign", from: role });
+    }
+
+    function sendDrawOffer() {
+      return sendPayload({ type: "drawOffer", from: role });
+    }
+
+    function sendDrawReply(accepted) {
+      return sendPayload({ type: "drawReply", accepted: Boolean(accepted), from: role });
+    }
+
+    function sendRematch() {
+      return sendPayload({ type: "rematch", from: role });
+    }
+
     function disconnect() {
       cleanup();
       role = null;
@@ -466,6 +508,11 @@
       createRoom,
       joinRoom,
       sendMove,
+      sendChat,
+      sendResign,
+      sendDrawOffer,
+      sendDrawReply,
+      sendRematch,
       disconnect,
       isConnected,
       getRoomCode: () => roomCode,

@@ -1149,6 +1149,25 @@
         outline-offset: 1px;
       }
 
+      .sfx-toggle {
+        appearance: none;
+        border: 1px solid color-mix(in srgb, #fca5a5 50%, white 20%);
+        background: color-mix(in srgb, #fff7ed 88%, #fecaca);
+        color: #991b1b;
+        border-radius: 999px;
+        padding: 0.35rem 0.65rem;
+        font: inherit;
+        font-size: 0.7rem;
+        font-weight: 700;
+        cursor: pointer;
+      }
+
+      .sfx-toggle.is-on {
+        background: linear-gradient(180deg, #22c55e 0%, #15803d 100%);
+        color: #f0fdf4;
+        border-color: transparent;
+      }
+
       .sr-only {
         position: absolute;
         width: 1px;
@@ -1159,6 +1178,209 @@
         clip: rect(0, 0, 0, 0);
         white-space: nowrap;
         border: 0;
+      }
+
+      .piece.in-check {
+        animation: king-check-pulse 0.7s ease-in-out infinite;
+        filter: drop-shadow(0 0 8px #ef4444) !important;
+      }
+
+      @keyframes king-check-pulse {
+        0%, 100% { transform: scale(1.08); }
+        50% { transform: scale(1.2); }
+      }
+
+      .board-extras {
+        width: 100%;
+        display: grid;
+        grid-template-columns: 1fr minmax(0, 7.5rem);
+        gap: 0.55rem;
+        align-items: start;
+      }
+
+      .board-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.35rem;
+        justify-content: center;
+      }
+
+      .move-log {
+        max-height: 7.5rem;
+        overflow: auto;
+        margin: 0;
+        padding: 0.45rem 0.55rem;
+        border-radius: 10px;
+        background: color-mix(in srgb, var(--panel) 88%, transparent);
+        border: 1px solid color-mix(in srgb, white 12%, transparent);
+        color: #cbd5e1;
+        font-size: 0.78rem;
+        line-height: 1.35;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .net-chat {
+        width: 100%;
+        display: grid;
+        gap: 0.35rem;
+      }
+
+      .net-chat[hidden] {
+        display: none !important;
+      }
+
+      .chat-log {
+        max-height: 4.5rem;
+        overflow: auto;
+        margin: 0;
+        padding: 0.4rem 0.5rem;
+        border-radius: 10px;
+        background: color-mix(in srgb, var(--panel) 90%, transparent);
+        border: 1px solid color-mix(in srgb, white 10%, transparent);
+        color: #e2e8f0;
+        font-size: 0.78rem;
+      }
+
+      .chat-row {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 0.35rem;
+      }
+
+      .chat-input {
+        border-radius: 10px;
+        border: 1px solid color-mix(in srgb, white 14%, transparent);
+        background: color-mix(in srgb, white 8%, transparent);
+        color: var(--ink);
+        font: inherit;
+        padding: 0.45rem 0.6rem;
+      }
+
+      .extras-fab {
+        position: fixed;
+        top: 52px;
+        right: 14px;
+        z-index: 23;
+        appearance: none;
+        border: 1px solid color-mix(in srgb, white 14%, transparent);
+        background: color-mix(in srgb, var(--panel) 92%, transparent);
+        color: var(--muted);
+        border-radius: 999px;
+        padding: 0.35rem 0.7rem;
+        font: inherit;
+        font-size: 0.72rem;
+        font-weight: 700;
+        cursor: pointer;
+      }
+
+      .extras-panel {
+        position: fixed;
+        top: 88px;
+        right: 14px;
+        z-index: 23;
+        width: min(92vw, 320px);
+        max-height: min(70vh, 520px);
+        overflow: auto;
+        padding: 0.75rem;
+        border-radius: 14px;
+        background: color-mix(in srgb, var(--panel) 94%, transparent);
+        border: 1px solid color-mix(in srgb, white 12%, transparent);
+      }
+
+      .extras-panel[hidden] {
+        display: none !important;
+      }
+
+      .extras-panel h3 {
+        margin: 0.55rem 0 0.35rem;
+        font-size: 0.85rem;
+        color: #fde68a;
+      }
+
+      .extras-panel h3:first-child {
+        margin-top: 0;
+      }
+
+      .extras-list {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        display: grid;
+        gap: 0.3rem;
+      }
+
+      .extras-list li {
+        font-size: 0.78rem;
+        color: #cbd5e1;
+        padding: 0.35rem 0.45rem;
+        border-radius: 8px;
+        background: color-mix(in srgb, white 6%, transparent);
+      }
+
+      .extras-list li.on {
+        border: 1px solid color-mix(in srgb, #22c55e 50%, transparent);
+        color: #bbf7d0;
+      }
+
+      .piece-cards {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 0.3rem;
+      }
+
+      .piece-card-btn {
+        appearance: none;
+        border: 1px solid color-mix(in srgb, white 12%, transparent);
+        background: color-mix(in srgb, white 8%, transparent);
+        color: #e2e8f0;
+        border-radius: 8px;
+        padding: 0.35rem;
+        font: inherit;
+        font-size: 0.75rem;
+        cursor: pointer;
+      }
+
+      .toast-ach {
+        position: fixed;
+        left: 50%;
+        bottom: 72px;
+        transform: translateX(-50%);
+        z-index: 50;
+        padding: 0.7rem 1rem;
+        border-radius: 12px;
+        background: #14532d;
+        color: #f0fdf4;
+        font-weight: 700;
+        font-size: 0.9rem;
+        box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+      }
+
+      body.season-classic {
+        background: linear-gradient(160deg, #0b1224 0%, #162033 45%, #0f172a 100%);
+      }
+
+      body.season-halloween {
+        background:
+          radial-gradient(ellipse 80% 50% at 20% 0%, rgba(249, 115, 22, 0.35), transparent 55%),
+          linear-gradient(165deg, #1a0b2e 0%, #3b0764 50%, #0c0a09 100%);
+      }
+
+      body.season-summer {
+        background:
+          radial-gradient(ellipse 80% 50% at 80% 0%, rgba(56, 189, 248, 0.35), transparent 55%),
+          linear-gradient(165deg, #082f49 0%, #0e7490 45%, #164e63 100%);
+      }
+
+      body.season-classic .ny-scene,
+      body.season-halloween .ny-scene,
+      body.season-summer .ny-scene {
+        opacity: 0.25;
+      }
+
+      @media (max-width: 640px) {
+        .board-extras {
+          grid-template-columns: 1fr;
+        }
       }
 
       .style-toggle {
@@ -1660,6 +1882,15 @@
         animation: win-pop 0.55s ease-out;
       }
 
+      .win-sub {
+        position: relative;
+        z-index: 1;
+        margin: 0;
+        text-align: center;
+        color: #cbd5e1;
+        font-size: 1rem;
+      }
+
       .win-close {
         position: relative;
         z-index: 1;
@@ -1690,12 +1921,32 @@
     </style>
   </head>
   <body>
-    <p class="version" id="app-version">v1.11.2</p>
+    <p class="version" id="app-version">v1.12.0</p>
     <div class="music-dock">
       <button type="button" class="music-toggle" id="music-toggle" aria-pressed="true">♪ музыка</button>
       <label class="sr-only" for="music-track">Трек</label>
       <select class="music-track" id="music-track" aria-label="Выбор музыки"></select>
+      <button type="button" class="sfx-toggle" id="sfx-toggle" aria-pressed="true">🔊 звуки</button>
     </div>
+
+    <button type="button" class="extras-fab" id="extras-toggle">ещё ▸</button>
+    <aside class="extras-panel" id="extras-panel" hidden aria-label="Дополнительно">
+      <h3>Сезон</h3>
+      <select id="season-select" aria-label="Сезон"></select>
+      <h3>Голос учителя</h3>
+      <button type="button" class="btn btn-tool" id="voice-toggle">Голос: выкл</button>
+      <h3>Рейтинг</h3>
+      <p id="rating-text" style="margin:0;font-size:0.8rem;color:#cbd5e1"></p>
+      <input id="rating-name" maxlength="20" placeholder="Имя" style="width:100%;margin-top:0.35rem;padding:0.4rem;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#e2e8f0;font:inherit" />
+      <h3>Достижения</h3>
+      <ul class="extras-list" id="achievements-list"></ul>
+      <h3>Карточки фигур</h3>
+      <div class="piece-cards" id="piece-cards"></div>
+      <p id="piece-card-text" style="margin:0.4rem 0 0;font-size:0.78rem;color:#e2e8f0;min-height:2.8em"></p>
+      <h3>Задания</h3>
+      <button type="button" class="btn btn-tool" id="btn-daily" style="width:100%;margin-bottom:0.35rem">Челлендж дня</button>
+      <button type="button" class="btn btn-tool" id="btn-fork-puzzle" style="width:100%">Пазл: вилка</button>
+    </aside>
     <audio id="bg-music" loop preload="auto" playsinline>
       <source src="assets/audio/jingle-bells.m4a" type="audio/mp4" />
     </audio>
@@ -1822,6 +2073,8 @@
         <button type="button" class="btn btn-mode-lg bot" id="btn-mode-bot">Играть с ботом</button>
         <button type="button" class="btn btn-mode-lg net" id="btn-mode-network">Играть по сети</button>
         <button type="button" class="btn btn-mode-lg" id="btn-mode-hotseat">Играть на одном экране</button>
+        <button type="button" class="btn btn-mode-lg" id="btn-mode-daily">Челлендж дня</button>
+        <button type="button" class="btn btn-mode-lg" id="btn-mode-puzzle">Пазлы: вилки</button>
         <button type="button" class="btn btn-tool btn-back-small" id="btn-mode-back">Назад</button>
       </div>
     </section>
@@ -1868,6 +2121,12 @@
           <select id="level-select" aria-label="Уровень сложности"></select>
         </label>
         <button type="button" class="btn btn-tool" id="btn-analyze" hidden>Анализ партии</button>
+        <button type="button" class="btn btn-tool" id="btn-hint">Подсказка</button>
+      </div>
+      <div class="board-actions" id="board-actions">
+        <button type="button" class="btn btn-tool" id="btn-resign">Сдаться</button>
+        <button type="button" class="btn btn-tool" id="btn-draw">Ничья</button>
+        <button type="button" class="btn btn-tool" id="btn-rematch" hidden>Реванш</button>
       </div>
       <div class="analyze-bar" id="analyze-bar" hidden>
         <button type="button" class="btn btn-tool" id="btn-analyze-prev">← Ход</button>
@@ -1875,13 +2134,23 @@
         <button type="button" class="btn btn-tool" id="btn-analyze-next">Ход →</button>
         <button type="button" class="btn btn-tool" id="btn-analyze-exit">К игре</button>
       </div>
-      <div class="board-wrap">
-        <div class="board" id="board" role="grid" aria-label="Доска 8 на 8"></div>
-        <div class="promo-overlay" id="promo-overlay" hidden>
-          <div class="promo-card" role="dialog" aria-labelledby="promo-title">
-            <p class="promo-title" id="promo-title">Во что превратить пешку?</p>
-            <div class="promo-choices" id="promo-choices"></div>
+      <div class="board-extras">
+        <div class="board-wrap">
+          <div class="board" id="board" role="grid" aria-label="Доска 8 на 8"></div>
+          <div class="promo-overlay" id="promo-overlay" hidden>
+            <div class="promo-card" role="dialog" aria-labelledby="promo-title">
+              <p class="promo-title" id="promo-title">Во что превратить пешку?</p>
+              <div class="promo-choices" id="promo-choices"></div>
+            </div>
           </div>
+        </div>
+        <pre class="move-log" id="move-log" aria-label="История ходов"></pre>
+      </div>
+      <div class="net-chat" id="net-chat" hidden>
+        <div class="chat-log" id="chat-log"></div>
+        <div class="chat-row">
+          <input class="chat-input" id="chat-input" maxlength="120" placeholder="Сообщение другу" />
+          <button type="button" class="btn btn-tool" id="btn-chat-send">➤</button>
         </div>
       </div>
       <aside class="teacher-panel" id="teacher-panel" hidden>
@@ -1894,13 +2163,15 @@
     </section>
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.5/peerjs.min.js"></script>
-    <script src="accounts.js?v=1.11.2"></script>
-    <script src="chess.js?v=1.11.2"></script>
-    <script src="network.js?v=1.11.2"></script>
-    <script src="celebrate.js?v=1.11.2"></script>
-    <script src="bot.js?v=1.11.2"></script>
-    <script src="teacher.js?v=1.11.2"></script>
-    <script src="music.js?v=1.11.2"></script>
-    <script src="app.js?v=1.11.2"></script>
+    <script src="accounts.js?v=1.12.0"></script>
+    <script src="chess.js?v=1.12.0"></script>
+    <script src="network.js?v=1.12.0"></script>
+    <script src="celebrate.js?v=1.12.0"></script>
+    <script src="bot.js?v=1.12.0"></script>
+    <script src="teacher.js?v=1.12.0"></script>
+    <script src="music.js?v=1.12.0"></script>
+    <script src="sfx.js?v=1.12.0"></script>
+    <script src="extras.js?v=1.12.0"></script>
+    <script src="app.js?v=1.12.0"></script>
   </body>
 </html>

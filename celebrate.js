@@ -19,13 +19,26 @@
     return particles;
   }
 
+  function seasonFinaleMessage() {
+    const season =
+      (global.ChessExtras && ChessExtras.getSeason && ChessExtras.getSeason()) ||
+      "newyear";
+    if (season === "halloween") return "Жутко красивая победа! 🎃";
+    if (season === "summer") return "Солнечная победа! ☀️";
+    if (season === "classic") return "Отличная партия!";
+    return "Новогодняя победа! 🎄";
+  }
+
   function showFirstWinCelebration() {
     return new Promise((resolve) => {
       const overlay = document.createElement("div");
       overlay.className = "win-overlay";
       overlay.innerHTML =
         '<canvas class="win-fireworks" aria-hidden="true"></canvas>' +
-        '<p class="win-banner">Мы рады, что вы выбрали наш сайт</p>' +
+        '<p class="win-banner">' +
+        seasonFinaleMessage() +
+        "</p>" +
+        '<p class="win-sub">Мы рады, что вы выбрали наш сайт</p>' +
         '<button type="button" class="btn btn-play-hero win-close">Отлично</button>';
       document.body.appendChild(overlay);
 
@@ -45,7 +58,7 @@
       const colors = ["#22c55e", "#38bdf8", "#fbbf24", "#f472b6", "#a78bfa", "#f87171"];
       let spawnAcc = 0;
 
-      function frame(ts) {
+      function frame() {
         if (!alive) return;
         ctx.clearRect(0, 0, canvas.width, canvas.height);
         spawnAcc += 1;
