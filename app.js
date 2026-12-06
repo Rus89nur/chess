@@ -175,6 +175,20 @@
         p: "Верити",
       },
     },
+    newyear: {
+      id: "newyear",
+      title: "Новый год",
+      board: { light: "#fff4e5", dark: "#1b4d3e" },
+      glyphs: { k: "🎅", q: "🤶", r: "🎁", b: "❄️", n: "🦌", p: "⛄" },
+      hints: {
+        k: "Дед Мороз",
+        q: "Снегурочка",
+        r: "подарок",
+        b: "снежинка",
+        n: "олень",
+        p: "снеговик",
+      },
+    },
   };
 
   const ANIM_MS = 280;
@@ -1485,6 +1499,23 @@
   }
 
 
+  function startNySnow() {
+    const layer = document.getElementById("ny-snow");
+    if (!layer || layer.childElementCount) return;
+    const count = window.matchMedia("(max-width: 640px)").matches ? 28 : 42;
+    for (let i = 0; i < count; i++) {
+      const flake = document.createElement("span");
+      flake.className = "ny-flake";
+      flake.textContent = Math.random() > 0.72 ? "❄" : "•";
+      flake.style.left = Math.random() * 100 + "%";
+      flake.style.fontSize = 0.45 + Math.random() * 0.95 + "rem";
+      flake.style.animationDuration = 7 + Math.random() * 10 + "s";
+      flake.style.animationDelay = -Math.random() * 12 + "s";
+      flake.style.opacity = String(0.35 + Math.random() * 0.55);
+      layer.appendChild(flake);
+    }
+  }
+
   loadDifficulty();
   loadPieceStyle();
   const sessionUser = ChessAccounts.currentUser();
@@ -1493,6 +1524,7 @@
   buildStyleUI();
   loadStylePanelOpen();
   refreshAccountButton();
+  startNySnow();
 
   setupNetworkHandlers();
 
