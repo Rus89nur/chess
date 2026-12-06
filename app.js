@@ -287,6 +287,12 @@
   let gameOver = false;
   let rematchPending = false;
   let customFen = null;
+  let preferredColor = "w";
+  let timeControlId = "off";
+  let clock = null; // { w, b, base, inc, active, lastTick }
+  let clockTimer = null;
+  let matePuzzleIndex = 0;
+  let lastPuzzleKind = "fork";
   let applyingNetworkMove = false;
   let mateEffect = null;
   let pieceStyle = "classic";
@@ -429,15 +435,25 @@
     renderAccountModal();
   }
 
+  function playerSide() {
+    if (playMode === "bot" || playMode === "puzzle") return myColor || "w";
+    if (playMode === "network") return myColor;
+    return null;
+  }
+
+  function botSide() {
+    return playerSide() === "b" ? "w" : "b";
+  }
+
   function didPlayerWin(loserColor) {
-    if (playMode === "bot") return loserColor === "b";
+    if (playMode === "bot") return loserColor === botSide();
     if (playMode === "network") return Boolean(myColor) && loserColor !== myColor;
     if (playMode === "hotseat") return true;
     return false;
   }
 
   function didPlayerLose(loserColor) {
-    if (playMode === "bot") return loserColor === "w";
+    if (playMode === "bot") return loserColor === playerSide();
     if (playMode === "network") return Boolean(myColor) && loserColor === myColor;
     return false;
   }
@@ -798,6 +814,8 @@
   }
 
   function showHome() {
+    stopClockTicker();
+    clock = null;
     clearBotTimer();
     disconnectNetwork();
     hideAllScreens();
@@ -807,6 +825,8 @@
 
   function showMode() {
     clearBotTimer();
+    stopClockTicker();
+    clock = null;
     hideAllScreens();
     setLobbyLayout(false);
     modeScreen.hidden = false;
@@ -820,6 +840,8 @@
 
   function disconnectNetwork() {
     if (network) network.disconnect();
+    stopClockTicker();
+    clock = null;
     myColor = null;
     if (netCodeDisplay) {
       netCodeDisplay.hidden = true;
@@ -843,6 +865,8 @@
 
   function showDifficulty() {
     clearBotTimer();
+    stopClockTicker();
+    clock = null;
     hideAllScreens();
     setLobbyLayout(false);
     difficultyScreen.hidden = false;
@@ -938,7 +962,9 @@
     if (analyzeMode) return "Анализ партии";
     if (state.status === "checkmate") {
       if (playMode === "bot") {
-        return state.turn === "w" ? "Мат. Победил бот" : "Мат. Вы победили!";
+        return state.turn === playerSide()
+          ? "Мат. Победил бот"
+          : "Мат. Вы победили!";
       }
       if (playMode === "network" && myColor) {
         return state.turn === myColor ? "Мат. Поражение" : "Мат. Победа!";
@@ -948,7 +974,8 @@
     if (state.status === "stalemate") return "Пат — ничья";
 
     if (playMode === "bot") {
-      if (busy || state.turn === "b") {
+      const mine = state.turn === playerSide();
+      if (busy || !mine) {
         return difficulty === 8 ? "Магнус считает…" : "Ход бота…";
       }
       if (state.status === "check") return "Шах! Ваш ход";
@@ -1402,6 +1429,7 @@
     if (captured) ChessSfx.play("capture");
     else ChessSfx.play("move");
     if (result.status === "check") ChessSfx.play("check");
+    onMoveClock(side);
 
     if (
       playMode === "network" &&
@@ -1419,10 +1447,17 @@
       if (hit) {
         statusEl.textContent = "Верно! Задание выполнено.";
         ChessExtras.speak("Отлично! Задание выполнено.");
-        toastAchievement(ChessExtras.unlockAchievement("fork"));
+        if (puzzleMode.kind === "mate") {
+          toastAchievement(ChessExtras.unlockAchievement("mate1"));
+        } else {
+          toastAchievement(ChessExtras.unlockAchievement("fork"));
+        }
         puzzleMode = null;
         gameOver = true;
         showRematchButton(true);
+      } else if (puzzleMode.kind === "mate") {
+        statusEl.textContent = "Не мат. Попробуй другой ход (Отменить).";
+        ChessExtras.speak("Не мат. Попробуй другой ход.");
       }
     }
 
@@ -1451,12 +1486,98 @@
     if (btn) btn.hidden = !show;
   }
 
+  function stopClockTicker() {
+    if (clockTimer) {
+      clearInterval(clockTimer);
+      clockTimer = null;
+    }
+  }
+
+  function renderClocks() {
+    const bar = document.getElementById("clock-bar");
+    const elW = document.getElementById("clock-w");
+    const elB = document.getElementById("clock-b");
+    if (!bar || !elW || !elB) return;
+    if (!clock) {
+      bar.hidden = true;
+      return;
+    }
+    bar.hidden = false;
+    elW.textContent = ChessExtras.formatClock(clock.w);
+    elB.textContent = ChessExtras.formatClock(clock.b);
+    elW.classList.toggle("is-active", clock.active === "w");
+    elB.classList.toggle("is-active", clock.active === "b");
+    elW.classList.toggle("is-low", clock.w <= 20000);
+    elB.classList.toggle("is-low", clock.b <= 20000);
+  }
+
+  function tickClock() {
+    if (!clock || gameOver || analyzeMode) return;
+    const now = Date.now();
+    const dt = now - clock.lastTick;
+    clock.lastTick = now;
+    if (!clock.active) return;
+    clock[clock.active] -= dt;
+    if (clock[clock.active] <= 0) {
+      clock[clock.active] = 0;
+      renderClocks();
+      const loser = clock.active;
+      gameOver = true;
+      stopClockTicker();
+      statusEl.textContent =
+        loser === "w" ? "Время белых вышло" : "Время чёрных вышло";
+      ChessSfx.play("mate");
+      handleGameEnd("mate", loser);
+      showRematchButton(true);
+      renderBoard();
+      return;
+    }
+    renderClocks();
+  }
+
+  function startClock(tcId) {
+    stopClockTicker();
+    const tc = ChessExtras.getTimeControl(tcId || timeControlId);
+    if (!tc || !tc.base) {
+      clock = null;
+      renderClocks();
+      return;
+    }
+    const ms = tc.base * 1000;
+    clock = {
+      w: ms,
+      b: ms,
+      base: tc.base,
+      inc: tc.inc,
+      active: "w",
+      lastTick: Date.now(),
+    };
+    renderClocks();
+    clockTimer = setInterval(tickClock, 200);
+  }
+
+  function onMoveClock(sideMoved) {
+    if (!clock || gameOver) return;
+    if (clock.inc > 0) clock[sideMoved] += clock.inc * 1000;
+    const state = game.getState();
+    if (state.status === "checkmate" || state.status === "stalemate") {
+      clock.active = null;
+      stopClockTicker();
+      renderClocks();
+      return;
+    }
+    clock.active = state.turn;
+    clock.lastTick = Date.now();
+    renderClocks();
+  }
+
   function scheduleBotMove() {
     if (!vsBot || analyzeMode) return;
     clearBotTimer();
     const state = game.getState();
+    const bot = botSide();
     if (
-      state.turn !== "b" ||
+      state.turn !== bot ||
       state.status === "checkmate" ||
       state.status === "stalemate"
     ) {
@@ -1472,7 +1593,7 @@
     botTimer = setTimeout(async () => {
       botTimer = null;
       const now = game.getState();
-      if (now.turn !== "b") {
+      if (now.turn !== bot) {
         busy = false;
         renderBoard();
         return;
@@ -1486,7 +1607,7 @@
       }
 
       const choice = ChessBot.pickMove(game, moves, difficulty);
-      await performMove(choice, "b", moves, choice.promotion ? "q" : null);
+      await performMove(choice, bot, moves, choice.promotion ? "q" : null);
     }, thinkMs);
   }
 
@@ -1496,7 +1617,12 @@
     const state = game.getState();
     if (state.status === "checkmate" || state.status === "stalemate") return;
 
-    if ((playMode === "bot" || playMode === "puzzle") && state.turn !== "w") return;
+    if (
+      (playMode === "bot" || playMode === "puzzle") &&
+      state.turn !== playerSide()
+    ) {
+      return;
+    }
     if (playMode === "network" && myColor && state.turn !== myColor) return;
 
     const turn = state.turn;
@@ -1537,11 +1663,21 @@
 
   function startGame(mode, options) {
     clearBotTimer();
+    stopClockTicker();
     if (analyzeMode) exitAnalyze();
     hidePromotion();
     playMode = mode;
     vsBot = mode === "bot";
-    myColor = options && options.myColor ? options.myColor : null;
+    if (mode === "bot") {
+      myColor =
+        options && options.myColor
+          ? options.myColor
+          : preferredColor === "b"
+            ? "b"
+            : "w";
+    } else {
+      myColor = options && options.myColor ? options.myColor : null;
+    }
     customFen = options && options.fen ? options.fen : null;
     puzzleMode = options && options.puzzle ? options.puzzle : null;
     game = ChessGame.createGame(customFen || ChessGame.START_FEN);
@@ -1559,10 +1695,19 @@
     showRematchButton(false);
     if (levelMeta) levelMeta.hidden = mode !== "bot";
     if (analyzeBar) analyzeBar.hidden = true;
+    const btnUndo = document.getElementById("btn-undo");
+    if (btnUndo) btnUndo.hidden = mode === "network";
     const netChat = document.getElementById("net-chat");
     if (netChat) netChat.hidden = mode !== "network";
     const chatLog = document.getElementById("chat-log");
     if (chatLog) chatLog.textContent = "";
+    const tc =
+      options && options.timeControlId != null
+        ? options.timeControlId
+        : mode === "puzzle"
+          ? "off"
+          : timeControlId;
+    startClock(tc);
     syncAnalyzeButton();
     renderBoard();
     renderMoveLog();
@@ -1579,6 +1724,87 @@
       statusEl.textContent = puzzleMode.goal;
       ChessExtras.speak(puzzleMode.goal);
     }
+    if (mode === "bot" && myColor === "b") {
+      scheduleBotMove();
+    }
+  }
+
+  function undoMove() {
+    if (!game || analyzeMode || gameOver) return;
+    if (playMode === "network") return;
+    if (!game.historyLength()) return;
+    clearBotTimer();
+    busy = false;
+    hidePromotion();
+    const steps =
+      playMode === "bot" && gameLog.length >= 2 && gameLog[gameLog.length - 1].side === botSide()
+        ? 2
+        : 1;
+    for (let i = 0; i < steps; i++) {
+      if (!game.undo()) break;
+      gameLog.pop();
+      analyzeReviews.pop();
+    }
+    lastMove = gameLog.length
+      ? {
+          from: { ...gameLog[gameLog.length - 1].from },
+          to: { ...gameLog[gameLog.length - 1].to },
+        }
+      : null;
+    mateEffect = null;
+    clearSelection();
+    if (clock && clock.inc >= 0) {
+      // после отмены просто продолжаем активные часы текущего хода
+      clock.active = game.getState().turn;
+      clock.lastTick = Date.now();
+    }
+    syncAnalyzeButton();
+    renderMoveLog();
+    renderBoard();
+    renderClocks();
+    statusEl.textContent = "Ход отменён";
+  }
+
+  function exportPgn() {
+    if (!gameLog.length) {
+      statusEl.textContent = "Пока нет ходов для PGN";
+      return;
+    }
+    let result = "*";
+    if (gameOver) {
+      const st = game && game.getState();
+      if (st && st.status === "checkmate") {
+        result = st.turn === "w" ? "0-1" : "1-0";
+      } else if (st && st.status === "stalemate") {
+        result = "1/2-1/2";
+      }
+    }
+    const pgn = ChessExtras.movesToPgn(gameLog, {
+      event: playMode === "network" ? "Сеть" : playMode === "bot" ? "Бот" : "Партия",
+      white: playMode === "bot" && myColor === "b" ? "Бот" : "Игрок",
+      black: playMode === "bot" && myColor === "b" ? "Игрок" : playMode === "bot" ? "Бот" : "Игрок 2",
+      result,
+    });
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(pgn).then(
+        () => {
+          statusEl.textContent = "PGN скопирован";
+        },
+        () => {
+          window.prompt("Скопируй PGN:", pgn);
+        }
+      );
+    } else {
+      window.prompt("Скопируй PGN:", pgn);
+    }
+  }
+
+  function showEmojiBurst(emoji) {
+    const el = document.createElement("div");
+    el.className = "emoji-float";
+    el.textContent = emoji;
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 1100);
   }
 
   async function onNetworkMove(data) {
@@ -1623,13 +1849,17 @@
     });
     network.on("connected", ({ myColor: color }) => {
       setNetStatus("Друг подключился! Начинаем…", false);
-      startGame("network", { myColor: color });
+      startGame("network", { myColor: color, timeControlId });
     });
     network.on("move", (data) => {
       onNetworkMove(data);
     });
     network.on("chat", ({ text }) => {
       appendChatLine("Друг", text);
+    });
+    network.on("react", ({ emoji }) => {
+      showEmojiBurst(emoji);
+      appendChatLine("Друг", emoji);
     });
     network.on("resign", () => {
       if (gameOver) return;
@@ -1762,7 +1992,12 @@
     if (!game || gameOver) return;
     const state = game.getState();
     if (playMode === "network" && myColor && state.turn !== myColor) return;
-    if ((playMode === "bot" || playMode === "puzzle") && state.turn !== "w") return;
+    if (
+      (playMode === "bot" || playMode === "puzzle") &&
+      state.turn !== playerSide()
+    ) {
+      return;
+    }
     const moves = collectMoves();
     if (!moves.length) return;
     const best =
@@ -1813,12 +2048,21 @@
     if (playMode === "network") {
       if (network.isConnected()) network.sendRematch();
       rematchPending = false;
-      startGame("network", { myColor });
+      startGame("network", { myColor, timeControlId });
       return;
     }
-    if (playMode === "bot") startGame("bot", customFen ? { fen: customFen, daily: true } : undefined);
-    else if (playMode === "hotseat") startGame("hotseat");
-    else if (playMode === "puzzle") startForkPuzzle();
+    if (playMode === "bot") {
+      startGame(
+        "bot",
+        customFen
+          ? { fen: customFen, daily: true, myColor }
+          : { myColor }
+      );
+    } else if (playMode === "hotseat") startGame("hotseat", { timeControlId });
+    else if (playMode === "puzzle") {
+      if (lastPuzzleKind === "mate") startMatePuzzle();
+      else startForkPuzzle();
+    }
   }
 
   function startDailyChallenge() {
@@ -1831,13 +2075,47 @@
   }
 
   function startForkPuzzle() {
+    lastPuzzleKind = "fork";
     const p = ChessExtras.getForkPuzzle();
     startGame("puzzle", {
       fen: p.fen,
-      puzzle: { goodTo: p.goodTo, goal: p.goal },
+      puzzle: { goodTo: p.goodTo, goal: p.goal, kind: "fork" },
       myColor: "w",
+      timeControlId: "off",
     });
     statusEl.textContent = p.goal;
+  }
+
+  function startMatePuzzle() {
+    lastPuzzleKind = "mate";
+    const list = ChessExtras.listMatePuzzles();
+    const p = list[matePuzzleIndex % list.length];
+    matePuzzleIndex = (matePuzzleIndex + 1) % list.length;
+    startGame("puzzle", {
+      fen: p.fen,
+      puzzle: { goodTo: p.goodTo, goal: p.goal, kind: "mate" },
+      myColor: "w",
+      timeControlId: "off",
+    });
+    statusEl.textContent = p.goal;
+  }
+
+  function loadPrefs() {
+    const c = localStorage.getItem("chess-pref-color");
+    if (c === "w" || c === "b") preferredColor = c;
+    const t = localStorage.getItem("chess-pref-time");
+    if (t && ChessExtras.getTimeControl(t)) timeControlId = t;
+    const colorSelect = document.getElementById("color-select");
+    const timeSelect = document.getElementById("time-select");
+    if (colorSelect) colorSelect.value = preferredColor;
+    if (timeSelect) timeSelect.value = timeControlId;
+    const netTime = document.getElementById("net-time-select");
+    if (netTime) netTime.value = timeControlId;
+  }
+
+  function savePrefs() {
+    localStorage.setItem("chess-pref-color", preferredColor);
+    localStorage.setItem("chess-pref-time", timeControlId);
   }
 
 
@@ -1968,6 +2246,7 @@
   }
 
   loadDifficulty();
+  loadPrefs();
   loadPieceStyle();
   const sessionUser = ChessAccounts.currentUser();
   if (sessionUser) applyAccountProgress(sessionUser);
@@ -1988,10 +2267,43 @@
   });
   btnModeBack.addEventListener("click", showHome);
   btnModeBot.addEventListener("click", showDifficulty);
-  btnModeHotseat.addEventListener("click", () => startGame("hotseat"));
+  btnModeHotseat.addEventListener("click", () =>
+    startGame("hotseat", { timeControlId })
+  );
   btnModeNetwork.addEventListener("click", showNetwork);
-  btnDiffStart.addEventListener("click", () => startGame("bot"));
+  btnDiffStart.addEventListener("click", () => {
+    const colorSelect = document.getElementById("color-select");
+    const timeSelect = document.getElementById("time-select");
+    if (colorSelect) preferredColor = colorSelect.value === "b" ? "b" : "w";
+    if (timeSelect) timeControlId = timeSelect.value || "off";
+    savePrefs();
+    startGame("bot", { myColor: preferredColor, timeControlId });
+  });
   btnDiffBack.addEventListener("click", showMode);
+  const colorSelectEl = document.getElementById("color-select");
+  const timeSelectEl = document.getElementById("time-select");
+  if (colorSelectEl) {
+    colorSelectEl.addEventListener("change", () => {
+      preferredColor = colorSelectEl.value === "b" ? "b" : "w";
+      savePrefs();
+    });
+  }
+  if (timeSelectEl) {
+    timeSelectEl.addEventListener("change", () => {
+      timeControlId = timeSelectEl.value || "off";
+      savePrefs();
+      const netTime = document.getElementById("net-time-select");
+      if (netTime) netTime.value = timeControlId;
+    });
+  }
+  const netTimeSelect = document.getElementById("net-time-select");
+  if (netTimeSelect) {
+    netTimeSelect.addEventListener("change", () => {
+      timeControlId = netTimeSelect.value || "off";
+      savePrefs();
+      if (timeSelectEl) timeSelectEl.value = timeControlId;
+    });
+  }
   btnNetBack.addEventListener("click", () => {
     disconnectNetwork();
     showMode();
@@ -2121,10 +2433,26 @@
   const btnDraw = document.getElementById("btn-draw");
   const btnRematch = document.getElementById("btn-rematch");
   const btnHint = document.getElementById("btn-hint");
+  const btnUndo = document.getElementById("btn-undo");
+  const btnPgn = document.getElementById("btn-pgn");
   if (btnResign) btnResign.addEventListener("click", resignGame);
   if (btnDraw) btnDraw.addEventListener("click", offerDraw);
   if (btnRematch) btnRematch.addEventListener("click", rematchGame);
   if (btnHint) btnHint.addEventListener("click", showHint);
+  if (btnUndo) btnUndo.addEventListener("click", undoMove);
+  if (btnPgn) btnPgn.addEventListener("click", exportPgn);
+
+  const emojiRow = document.getElementById("emoji-row");
+  if (emojiRow) {
+    emojiRow.addEventListener("click", (event) => {
+      const btn = event.target.closest("[data-emoji]");
+      if (!btn || !network.isConnected()) return;
+      const emoji = btn.getAttribute("data-emoji");
+      network.sendReact(emoji);
+      showEmojiBurst(emoji);
+      appendChatLine("Ты", emoji);
+    });
+  }
 
   const chatInput = document.getElementById("chat-input");
   const chatSend = document.getElementById("btn-chat-send");
@@ -2191,6 +2519,17 @@
   const modePuzzle = document.getElementById("btn-mode-puzzle");
   if (modePuzzle) {
     modePuzzle.addEventListener("click", () => startForkPuzzle());
+  }
+  const modeMate = document.getElementById("btn-mode-mate");
+  if (modeMate) {
+    modeMate.addEventListener("click", () => startMatePuzzle());
+  }
+  const btnMate = document.getElementById("btn-mate-puzzle");
+  if (btnMate) {
+    btnMate.addEventListener("click", () => {
+      if (extrasPanel) extrasPanel.hidden = true;
+      startMatePuzzle();
+    });
   }
 
   document.addEventListener("pointerdown", () => ChessSfx.unlock(), { once: true });

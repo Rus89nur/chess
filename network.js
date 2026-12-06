@@ -117,6 +117,7 @@
       connected: null,
       move: null,
       chat: null,
+      react: null,
       resign: null,
       drawOffer: null,
       drawReply: null,
@@ -185,6 +186,7 @@
         }
         if (data.type === "move") emit("move", data);
         if (data.type === "chat") emit("chat", data);
+        if (data.type === "react") emit("react", data);
         if (data.type === "resign") emit("resign", data);
         if (data.type === "drawOffer") emit("drawOffer", data);
         if (data.type === "drawReply") emit("drawReply", data);
@@ -476,6 +478,12 @@
       return sendPayload({ type: "chat", text: msg, from: role });
     }
 
+    function sendReact(emoji) {
+      const e = String(emoji || "").slice(0, 8);
+      if (!e) return false;
+      return sendPayload({ type: "react", emoji: e, from: role });
+    }
+
     function sendResign() {
       return sendPayload({ type: "resign", from: role });
     }
@@ -509,6 +517,7 @@
       joinRoom,
       sendMove,
       sendChat,
+      sendReact,
       sendResign,
       sendDrawOffer,
       sendDrawReply,

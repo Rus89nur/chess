@@ -15,6 +15,77 @@
     { id: "daily", title: "Челендж дня", desc: "Пройди ежедневный челлендж" },
     { id: "hintless", title: "Без подсказок", desc: "Выиграй партию без подсказки" },
     { id: "styles", title: "Модник", desc: "Смени стиль фигур" },
+    { id: "mate1", title: "Мат в 1", desc: "Реши пазл «мат в один ход»" },
+  ];
+
+  const TIME_CONTROLS = [
+    { id: "off", label: "Без часов", base: 0, inc: 0 },
+    { id: "5+0", label: "5+0", base: 300, inc: 0 },
+    { id: "10+5", label: "10+5", base: 600, inc: 5 },
+  ];
+
+  // goodTo — клетка, куда нужно пойти (r=0 сверху = 8-я горизонталь).
+  const MATE_IN_ONE = [
+    {
+      id: "m1",
+      fen: "6k1/5ppp/8/8/8/8/5PPP/4R1K1 w - - 0 1",
+      goal: "Мат в 1 ход ладьёй на 8-ю.",
+      goodTo: [{ r: 0, c: 4 }],
+    },
+    {
+      id: "m2",
+      fen: "r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 0 1",
+      goal: "Детский мат: ударь ферзём на f7.",
+      goodTo: [{ r: 1, c: 5 }],
+    },
+    {
+      id: "m3",
+      fen: "2r3k1/5ppp/8/8/8/8/5PPP/1R4K1 w - - 0 1",
+      goal: "Мат в 1: ладья на 8-ю горизонталь.",
+      goodTo: [{ r: 0, c: 1 }],
+    },
+    {
+      id: "m4",
+      fen: "6k1/6P1/6K1/8/8/8/8/8 w - - 0 1",
+      goal: "Мат превращением пешки (в ферзя или ладью).",
+      goodTo: [{ r: 0, c: 6 }],
+    },
+    {
+      id: "m5",
+      fen: "7k/6pp/8/8/8/8/6PP/3Q2K1 w - - 0 1",
+      goal: "Мат ферзём на d8.",
+      goodTo: [{ r: 0, c: 3 }],
+    },
+    {
+      id: "m6",
+      fen: "5k2/8/5K2/8/8/8/8/7R w - - 0 1",
+      goal: "Мат ладьёй на краю доски.",
+      goodTo: [{ r: 0, c: 7 }],
+    },
+    {
+      id: "m7",
+      fen: "6k1/3R1ppp/8/8/8/8/5PPP/6K1 w - - 0 1",
+      goal: "Мат ладьёй на 8-й горизонтали.",
+      goodTo: [{ r: 0, c: 3 }],
+    },
+    {
+      id: "m8",
+      fen: "2k5/2P5/2K5/8/8/8/8/8 w - - 0 1",
+      goal: "Мат превращением пешки на c8.",
+      goodTo: [{ r: 0, c: 2 }],
+    },
+    {
+      id: "m9",
+      fen: "4k3/8/4K3/8/8/8/8/4R3 w - - 0 1",
+      goal: "Мат ладьёй: отрежь короля на краю.",
+      goodTo: [{ r: 0, c: 4 }],
+    },
+    {
+      id: "m10",
+      fen: "6k1/5ppp/8/8/8/8/5PPP/4Q1K1 w - - 0 1",
+      goal: "Мат ферзём на e8.",
+      goodTo: [{ r: 0, c: 4 }],
+    },
   ];
 
   const PIECE_CARDS = [
@@ -134,6 +205,50 @@
     return FORK_PUZZLES[seed % FORK_PUZZLES.length];
   }
 
+  function getMatePuzzle(index) {
+    const list = MATE_IN_ONE;
+    if (typeof index === "number") return list[((index % list.length) + list.length) % list.length];
+    return list[daySeed() % list.length];
+  }
+
+  function listMatePuzzles() {
+    return MATE_IN_ONE.slice();
+  }
+
+  function getTimeControl(id) {
+    return TIME_CONTROLS.find((t) => t.id === id) || TIME_CONTROLS[0];
+  }
+
+  function formatClock(ms) {
+    const total = Math.max(0, Math.ceil(ms / 1000));
+    const m = Math.floor(total / 60);
+    const s = total % 60;
+    return m + ":" + String(s).padStart(2, "0");
+  }
+
+  function movesToPgn(gameLog, meta) {
+    const headers = [];
+    const info = meta || {};
+    headers.push('[Event "' + (info.event || "Партия") + '"]');
+    headers.push('[Site "Арсений Chess"]');
+    headers.push('[Date "' + (info.date || new Date().toISOString().slice(0, 10).replace(/-/g, ".")) + '"]');
+    headers.push('[White "' + (info.white || "White") + '"]');
+    headers.push('[Black "' + (info.black || "Black") + '"]');
+    headers.push('[Result "' + (info.result || "*") + '"]');
+    const parts = [];
+    (gameLog || []).forEach((entry, i) => {
+      const from = global.ChessGame
+        ? ChessGame.sq(entry.from.r, entry.from.c)
+        : "";
+      const to = global.ChessGame ? ChessGame.sq(entry.to.r, entry.to.c) : "";
+      let san = from + to;
+      if (entry.promotion) san += "=" + String(entry.promotion).toUpperCase();
+      if (i % 2 === 0) parts.push(Math.floor(i / 2) + 1 + ". " + san);
+      else parts.push(san);
+    });
+    return headers.join("\n") + "\n\n" + parts.join(" ") + " " + (info.result || "*");
+  }
+
   function getSeason() {
     return localStorage.getItem(SEASON_KEY) || "newyear";
   }
@@ -176,6 +291,8 @@
     ACHIEVEMENTS,
     PIECE_CARDS,
     FORK_PUZZLES,
+    MATE_IN_ONE,
+    TIME_CONTROLS,
     SEASONS,
     unlockAchievement,
     listAchievements,
@@ -184,6 +301,11 @@
     setRatingName,
     getDailyChallenge,
     getForkPuzzle,
+    getMatePuzzle,
+    listMatePuzzles,
+    getTimeControl,
+    formatClock,
+    movesToPgn,
     getSeason,
     setSeason,
     getSeasonTheme,
