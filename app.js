@@ -814,6 +814,10 @@
     return boardEl.querySelector(`[data-r="${r}"][data-c="${c}"]`);
   }
 
+  function boardFlipped() {
+    return myColor === "b";
+  }
+
   function findKingSquare(board, color) {
     for (let r = 0; r < 8; r++) {
       for (let c = 0; c < 8; c++) {
@@ -940,13 +944,20 @@
     const state = game.getState();
     statusEl.textContent = statusText(state);
     boardEl.replaceChildren();
+    boardEl.classList.toggle("flipped", boardFlipped());
 
     const targetKeys = new Set(
       legalTargets.map((m) => m.to.r + "," + m.to.c)
     );
 
-    for (let r = 0; r < 8; r++) {
-      for (let c = 0; c < 8; c++) {
+    const order = boardFlipped()
+      ? [7, 6, 5, 4, 3, 2, 1, 0]
+      : [0, 1, 2, 3, 4, 5, 6, 7];
+
+    for (let ri = 0; ri < 8; ri++) {
+      for (let ci = 0; ci < 8; ci++) {
+        const r = order[ri];
+        const c = order[ci];
         const square = document.createElement("div");
         const piece = state.board[r][c];
         const key = r + "," + c;
