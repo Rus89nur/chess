@@ -596,8 +596,6 @@
         width: min(92vw, 420px);
         padding: 2.5rem 2rem;
         text-align: center;
-        background: color-mix(in srgb, var(--panel) 88%, transparent);
-        border: 1px solid color-mix(in srgb, white 12%, transparent);
         border-radius: 18px;
       }
 
@@ -718,12 +716,22 @@
         50% { box-shadow: 0 16px 40px rgba(250, 204, 21, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.22); }
       }
 
+      #screen-mode,
+      #screen-network,
+      #screen-difficulty {
+        background:
+          linear-gradient(180deg, #ffffff 0%, #fff7ed 55%, #ffe4e6 100%);
+        border: 1px solid color-mix(in srgb, #fca5a5 55%, white 30%);
+        box-shadow:
+          0 0 0 1px color-mix(in srgb, #fbbf24 40%, transparent),
+          0 22px 48px rgba(127, 29, 29, 0.28);
+        color: #3f3f46;
+      }
+
       #screen-mode {
         width: min(92vw, 440px);
         padding: 2rem 1.5rem;
         text-align: center;
-        background: color-mix(in srgb, var(--panel) 88%, transparent);
-        border: 1px solid color-mix(in srgb, white 12%, transparent);
         border-radius: 18px;
       }
 
@@ -737,23 +745,23 @@
         padding: 1.15rem 1.2rem;
         font-size: clamp(1.05rem, 3.4vw, 1.25rem);
         border-radius: 16px;
-        background: color-mix(in srgb, white 10%, transparent);
-        color: var(--ink);
-        border: 1px solid color-mix(in srgb, white 14%, transparent);
+        background: #fff;
+        color: #18181b;
+        border: 1px solid color-mix(in srgb, #f87171 40%, #e4e4e7);
       }
 
       .btn-mode-lg:hover {
-        background: color-mix(in srgb, white 16%, transparent);
+        background: #fff1f2;
       }
 
       .btn-mode-lg.bot {
-        background: var(--accent);
-        color: #052e16;
+        background: linear-gradient(180deg, #ef4444 0%, #b91c1c 100%);
+        color: #fff7ed;
         border: 0;
       }
 
       .btn-mode-lg.bot:hover {
-        background: #4ade80;
+        background: linear-gradient(180deg, #f87171 0%, #dc2626 100%);
       }
 
       .btn-back-small {
@@ -771,9 +779,21 @@
         gap: 1.25rem;
         align-items: stretch;
         padding: 1.4rem;
-        background: color-mix(in srgb, var(--panel) 88%, transparent);
-        border: 1px solid color-mix(in srgb, white 12%, transparent);
         border-radius: 18px;
+      }
+
+      #screen-difficulty .diff-side-title,
+      #screen-network .net-hint,
+      #screen-network .net-status {
+        color: #71717a;
+      }
+
+      #screen-network h1 {
+        color: #18181b;
+      }
+
+      #screen-difficulty .diff-current {
+        color: #18181b;
       }
 
       .diff-side {
@@ -1178,21 +1198,49 @@
 
 
       .btn-mode-lg.net {
-        background: color-mix(in srgb, #38bdf8 28%, transparent);
-        border: 1px solid color-mix(in srgb, #38bdf8 50%, transparent);
-        color: #e0f2fe;
+        background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%);
+        border: 0;
+        color: #f0f9ff;
       }
 
       .btn-mode-lg.net:hover {
-        background: color-mix(in srgb, #38bdf8 40%, transparent);
+        background: linear-gradient(180deg, #7dd3fc 0%, #0ea5e9 100%);
+      }
+
+      #screen-mode .btn-tool,
+      #screen-network .btn-tool,
+      #screen-difficulty .btn-tool {
+        background: #fff;
+        color: #3f3f46;
+        border: 1px solid #e4e4e7;
+      }
+
+      #screen-mode .btn-tool:hover,
+      #screen-network .btn-tool:hover,
+      #screen-difficulty .btn-tool:hover {
+        background: #fff1f2;
+      }
+
+      #screen-difficulty .level-btn {
+        background: #fff;
+        color: #18181b;
+        border: 1px solid #e4e4e7;
+      }
+
+      #screen-difficulty .level-btn:hover {
+        background: #fff1f2;
+      }
+
+      #screen-difficulty .level-btn.is-on {
+        background: color-mix(in srgb, #ef4444 18%, white);
+        border-color: #ef4444;
+        color: #991b1b;
       }
 
       #screen-network {
         width: min(92vw, 440px);
         padding: 2rem 1.5rem;
         text-align: center;
-        background: color-mix(in srgb, var(--panel) 88%, transparent);
-        border: 1px solid color-mix(in srgb, white 12%, transparent);
         border-radius: 18px;
       }
 
@@ -1206,19 +1254,19 @@
         font-size: clamp(1.8rem, 7vw, 2.4rem);
         font-weight: 800;
         letter-spacing: 0.18em;
-        color: #7dd3fc;
+        color: #0369a1;
       }
 
       .net-status {
         margin: 0.35rem 0 0;
-        color: var(--muted);
+        color: #71717a;
         font-size: 0.95rem;
         line-height: 1.4;
         min-height: 1.4em;
       }
 
       .net-status.is-error {
-        color: #fca5a5;
+        color: #dc2626;
       }
 
       .net-join-row {
@@ -1230,9 +1278,9 @@
       .net-input {
         width: 100%;
         border-radius: 12px;
-        border: 1px solid color-mix(in srgb, white 14%, transparent);
-        background: color-mix(in srgb, white 8%, transparent);
-        color: var(--ink);
+        border: 1px solid #e4e4e7;
+        background: #fff;
+        color: #18181b;
         font: inherit;
         font-size: 1.05rem;
         font-weight: 700;
@@ -1489,7 +1537,7 @@
     </style>
   </head>
   <body>
-    <p class="version" id="app-version">v1.10.2</p>
+    <p class="version" id="app-version">v1.10.3</p>
     
     <button type="button" class="account-btn" id="account-btn">аккаунт</button>
     <div class="account-modal" id="account-modal" hidden>
@@ -1675,12 +1723,12 @@
     </section>
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.5/peerjs.min.js"></script>
-    <script src="accounts.js?v=1.10.2"></script>
-    <script src="chess.js?v=1.10.2"></script>
-    <script src="network.js?v=1.10.2"></script>
-    <script src="celebrate.js?v=1.10.2"></script>
-    <script src="bot.js?v=1.10.2"></script>
-    <script src="teacher.js?v=1.10.2"></script>
-    <script src="app.js?v=1.10.2"></script>
+    <script src="accounts.js?v=1.10.3"></script>
+    <script src="chess.js?v=1.10.3"></script>
+    <script src="network.js?v=1.10.3"></script>
+    <script src="celebrate.js?v=1.10.3"></script>
+    <script src="bot.js?v=1.10.3"></script>
+    <script src="teacher.js?v=1.10.3"></script>
+    <script src="app.js?v=1.10.3"></script>
   </body>
 </html>
