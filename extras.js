@@ -16,7 +16,78 @@
     { id: "hintless", title: "Без подсказок", desc: "Выиграй партию без подсказки" },
     { id: "styles", title: "Модник", desc: "Смени стиль фигур" },
     { id: "mate1", title: "Мат в 1", desc: "Реши пазл «мат в один ход»" },
+    { id: "boss_snow", title: "Таяние", desc: "Победи Снеговика" },
+    { id: "boss_nut", title: "Щелчок", desc: "Победи Щелкунчика" },
+    { id: "boss_frost", title: "Морозный чемпион", desc: "Победи Деда Мороза" },
+    { id: "combo3", title: "Комбо x3", desc: "Возьми 3 фигуры подряд" },
+    { id: "streak3", title: "В ударе", desc: "Выиграй 3 партии подряд" },
   ];
+
+  const BOSSES = [
+    {
+      id: "snowman",
+      name: "Снеговик",
+      emoji: "⛄",
+      level: 2,
+      blurb: "Мягкий босс для разминки. Любит пешки и шутки про морковку.",
+      intro: "Хо-хо! Сразимся на льду? Я не таю… почти.",
+      taunt: "Холодно? Это я так хожу!",
+      winLine: "Ой, растаял! Ты круче морковки.",
+      loseLine: "Снежный нокаут! Ещё разок?",
+      ach: "boss_snow",
+      accent: "#7dd3fc",
+    },
+    {
+      id: "nutcracker",
+      name: "Щелкунчик",
+      emoji: "🪙",
+      level: 4,
+      blurb: "Строгий солдат. Ценит порядок и внезапные шахи.",
+      intro: "Смирно! Шахматная стража не прощает зевок.",
+      taunt: "Щёлк! Твоя фигура под ударом.",
+      winLine: "Достойно. Стража склоняет шпагу.",
+      loseLine: "Дисциплина победила. Тренируйся!",
+      ach: "boss_nut",
+      accent: "#fbbf24",
+    },
+    {
+      id: "frost",
+      name: "Дед Мороз",
+      emoji: "🎅",
+      level: 7,
+      blurb: "Финальный босс праздника. Почти как Магнус в валенках.",
+      intro: "С Новым годом! Подарков не будет — только мат.",
+      taunt: "Мешок полный ходов. Успеешь ответить?",
+      winLine: "Вот это подарок! Ты — чемпион ёлки.",
+      loseLine: "Мороз крепчает… Попробуй ещё!",
+      ach: "boss_frost",
+      accent: "#f87171",
+    },
+  ];
+
+  const POWERUPS = [
+    {
+      id: "freeze",
+      title: "Заморозка",
+      emoji: "❄️",
+      help: "Следующий ход бота — слабый и очень медленный",
+    },
+    {
+      id: "golden",
+      title: "Золотой ход",
+      emoji: "✨",
+      help: "Сыграть лучший ход за тебя один раз",
+    },
+    {
+      id: "fanfare",
+      title: "Салют",
+      emoji: "🎆",
+      help: "Праздничный взрыв и подбадривание",
+    },
+  ];
+
+  const STREAK_KEY = "chess-win-streak";
+  const QUEST_KEY = "chess-daily-quest";
 
   const TIME_CONTROLS = [
     { id: "off", label: "Без часов", base: 0, inc: 0 },
@@ -200,6 +271,75 @@
     };
   }
 
+  function getStreak() {
+    const data = loadJson(STREAK_KEY, { n: 0, best: 0 });
+    return data;
+  }
+
+  function bumpStreak(won) {
+    const data = getStreak();
+    if (won) {
+      data.n += 1;
+      if (data.n > data.best) data.best = data.n;
+    } else {
+      data.n = 0;
+    }
+    saveJson(STREAK_KEY, data);
+    return data;
+  }
+
+  function getDailyQuest() {
+    const seed = daySeed();
+    const kinds = [
+      { id: "win_any", title: "Победи в любой партии", target: 1 },
+      { id: "boss", title: "Победи любого босса", target: 1 },
+      { id: "mate", title: "Реши «мат в 1»", target: 1 },
+      { id: "combo", title: "Сделай комбо взятий x2", target: 1 },
+    ];
+    const kind = kinds[seed % kinds.length];
+    const stored = loadJson(QUEST_KEY, {});
+    const progress =
+      stored.seed === seed && stored.id === kind.id ? stored.progress || 0 : 0;
+    const done =
+      stored.seed === seed && stored.id === kind.id ? Boolean(stored.done) : false;
+    return { ...kind, seed, progress, done, target: kind.target };
+  }
+
+  function progressDailyQuest(eventId) {
+    const q = getDailyQuest();
+    if (q.done) return q;
+    const match =
+      (q.id === "win_any" && eventId === "win") ||
+      (q.id === "boss" && eventId === "boss") ||
+      (q.id === "mate" && eventId === "mate") ||
+      (q.id === "combo" && eventId === "combo");
+    if (!match) return q;
+    const progress = Math.min(q.target, q.progress + 1);
+    const done = progress >= q.target;
+    saveJson(QUEST_KEY, {
+      seed: q.seed,
+      id: q.id,
+      progress,
+      done,
+    });
+    return { ...q, progress, done };
+  }
+
+  function getBoss(id) {
+    return BOSSES.find((b) => b.id === id) || BOSSES[0];
+  }
+
+  function shareText(payload) {
+    const p = payload || {};
+    return (
+      (p.title || "Я играю в шахматы на сайте Арсения!") +
+      " " +
+      (p.detail || "") +
+      " Заходи и брось вызов: " +
+      (p.url || (typeof location !== "undefined" ? location.href : ""))
+    );
+  }
+
   function getForkPuzzle() {
     const seed = daySeed();
     return FORK_PUZZLES[seed % FORK_PUZZLES.length];
@@ -340,6 +480,8 @@
     MATE_IN_ONE,
     TIME_CONTROLS,
     SEASONS,
+    BOSSES,
+    POWERUPS,
     unlockAchievement,
     listAchievements,
     getRating,
@@ -358,5 +500,11 @@
     setVoiceOn,
     isVoiceOn,
     speak,
+    getStreak,
+    bumpStreak,
+    getDailyQuest,
+    progressDailyQuest,
+    getBoss,
+    shareText,
   };
 })(typeof window !== "undefined" ? window : globalThis);

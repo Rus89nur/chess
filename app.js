@@ -200,6 +200,7 @@
   const home = document.getElementById("screen-home");
   const modeScreen = document.getElementById("screen-mode");
   const difficultyScreen = document.getElementById("screen-difficulty");
+  const bossesScreen = document.getElementById("screen-bosses");
   const boardScreen = document.getElementById("screen-board");
   const boardEl = document.getElementById("board");
   const promoOverlay = document.getElementById("promo-overlay");
@@ -294,6 +295,10 @@
   let matePuzzleIndex = 0;
   let lastPuzzleKind = "fork";
   let applyingNetworkMove = false;
+  let activeBoss = null;
+  let captureCombo = 0;
+  let powers = { freeze: true, golden: true, fanfare: true };
+  let freezeNextBot = false;
   let mateEffect = null;
   let pieceStyle = "classic";
   let previewStyle = null;
@@ -480,23 +485,66 @@
     if (won) {
       const result = ChessAccounts.recordWin();
       ChessExtras.bumpRating("win");
+      const streak = ChessExtras.bumpStreak(true);
       toastAchievement(ChessExtras.unlockAchievement("first_win"));
       if (!usedHintThisGame) {
         toastAchievement(ChessExtras.unlockAchievement("hintless"));
       }
+      if (streak.n >= 3) {
+        toastAchievement(ChessExtras.unlockAchievement("streak3"));
+      }
+      const qWin = ChessExtras.progressDailyQuest("win");
+      if (qWin && qWin.done) {
+        toastAchievement({ title: "Квест дня!", desc: qWin.title });
+      }
+      if (activeBoss) {
+        toastAchievement(ChessExtras.unlockAchievement(activeBoss.ach));
+        const qBoss = ChessExtras.progressDailyQuest("boss");
+        if (qBoss && qBoss.done) {
+          toastAchievement({ title: "Квест дня!", desc: qBoss.title });
+        }
+      }
       refreshAccountButton();
       refreshExtrasPanel();
-      if (result && result.firstWin) {
+      refreshHomeMeta();
+      if (activeBoss) {
+        await ChessCelebrate.showCelebration({
+          title: activeBoss.emoji + " " + activeBoss.winLine,
+          subtitle: "Победа над боссом «" + activeBoss.name + "»!",
+          shareText: ChessExtras.shareText({
+            title: "Я победил босса «" + activeBoss.name + "» на сайте Арсения!",
+            detail: "Серия побед: " + streak.n + ".",
+          }),
+        });
+      } else if (result && result.firstWin) {
         await ChessCelebrate.showFirstWinCelebration();
+      } else if (streak.n >= 2) {
+        await ChessCelebrate.showCelebration({
+          title: "Серия x" + streak.n + "!",
+          subtitle: seasonWinSub(),
+          shareText: ChessExtras.shareText({
+            title: "У меня серия из " + streak.n + " побед в шахматах Арсения!",
+          }),
+        });
       }
       return;
     }
     if (lost) {
       ChessAccounts.recordLoss();
       ChessExtras.bumpRating("loss");
+      ChessExtras.bumpStreak(false);
+      if (activeBoss) {
+        statusEl.textContent = activeBoss.emoji + " " + activeBoss.loseLine;
+        ChessExtras.speak(activeBoss.loseLine);
+      }
       refreshAccountButton();
       refreshExtrasPanel();
+      refreshHomeMeta();
     }
+  }
+
+  function seasonWinSub() {
+    return "Мы рады, что вы выбрали наш сайт";
   }
 
 
@@ -810,7 +858,186 @@
     modeScreen.hidden = true;
     difficultyScreen.hidden = true;
     networkScreen.hidden = true;
+    if (bossesScreen) bossesScreen.hidden = true;
     boardScreen.hidden = true;
+  }
+
+  function refreshHomeMeta() {
+    const streak = ChessExtras.getStreak();
+    const pill = document.getElementById("streak-pill");
+    if (pill) {
+      if (streak.n > 0) {
+        pill.hidden = false;
+        pill.textContent =
+          "🔥 Серия: " + streak.n + (streak.best > streak.n ? " · рекорд " + streak.best : "");
+      } else if (streak.best > 0) {
+        pill.hidden = false;
+        pill.textContent = "🔥 Рекорд серии: " + streak.best;
+      } else {
+        pill.hidden = true;
+      }
+    }
+    const quest = ChessExtras.getDailyQuest();
+    const homeQuest = document.getElementById("home-quest");
+    if (homeQuest) {
+      homeQuest.hidden = false;
+      homeQuest.innerHTML = quest.done
+        ? "<strong>Квест дня выполнен!</strong> " + quest.title
+        : "<strong>Квест дня:</strong> " +
+          quest.title +
+          " · " +
+          quest.progress +
+          "/" +
+          quest.target;
+    }
+    const questPanel = document.getElementById("quest-panel-text");
+    if (questPanel) {
+      questPanel.textContent = quest.done
+        ? "✓ " + quest.title
+        : quest.title + " (" + quest.progress + "/" + quest.target + ")";
+    }
+  }
+
+  function showBosses() {
+    clearBotTimer();
+    stopClockTicker();
+    clock = null;
+    hideAllScreens();
+    setLobbyLayout(false);
+    if (bossesScreen) bossesScreen.hidden = false;
+    buildBossGrid();
+  }
+
+  function buildBossGrid() {
+    const grid = document.getElementById("boss-grid");
+    if (!grid || grid.dataset.ready === "1") return;
+    grid.dataset.ready = "1";
+    ChessExtras.BOSSES.forEach((boss) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "boss-card";
+      btn.style.boxShadow = "inset 0 0 0 1px " + boss.accent + "55";
+      btn.innerHTML =
+        '<span class="boss-emoji" aria-hidden="true">' +
+        boss.emoji +
+        "</span><h3>" +
+        boss.name +
+        '</h3><span class="boss-meta">ур. ' +
+        boss.level +
+        "</span><p>" +
+        boss.blurb +
+        "</p>";
+      btn.addEventListener("click", () => startBossFight(boss.id));
+      grid.appendChild(btn);
+    });
+  }
+
+  function showBossIntro(boss) {
+    return new Promise((resolve) => {
+      const wrap = document.createElement("div");
+      wrap.className = "boss-intro";
+      wrap.innerHTML =
+        '<div class="boss-intro-card"><div class="boss-emoji">' +
+        boss.emoji +
+        "</div><h2>" +
+        boss.name +
+        "</h2><p>" +
+        boss.intro +
+        '</p><button type="button" class="btn btn-play-hero" id="boss-intro-go">В бой!</button></div>';
+      document.body.appendChild(wrap);
+      ChessExtras.speak(boss.name + ". " + boss.intro);
+      const go = wrap.querySelector("#boss-intro-go");
+      const done = () => {
+        wrap.remove();
+        resolve();
+      };
+      go.addEventListener("click", done);
+      setTimeout(done, 5000);
+    });
+  }
+
+  async function startBossFight(bossId) {
+    const boss = ChessExtras.getBoss(bossId);
+    activeBoss = boss;
+    difficulty = boss.level;
+    syncLevelUI();
+    await showBossIntro(boss);
+    startGame("bot", {
+      myColor: "w",
+      timeControlId: "off",
+      boss: boss,
+    });
+    statusEl.textContent = boss.emoji + " " + boss.name + " · ур. " + boss.level;
+  }
+
+  function syncPowerBar() {
+    const bar = document.getElementById("power-bar");
+    if (!bar) return;
+    const show = playMode === "bot" && !analyzeMode;
+    bar.hidden = !show;
+    ["freeze", "golden", "fanfare"].forEach((id) => {
+      const btn = document.getElementById("power-" + id);
+      if (btn) btn.disabled = !powers[id];
+    });
+  }
+
+  function showComboFloat(n) {
+    const el = document.createElement("div");
+    el.className = "combo-float";
+    el.textContent = "КОМБО x" + n + "!";
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 900);
+  }
+
+  function confettiBurst() {
+    for (let i = 0; i < 14; i++) {
+      const flake = document.createElement("span");
+      flake.className = "emoji-float";
+      flake.textContent = ["🎆", "✨", "❄", "⭐", "🎉"][i % 5];
+      flake.style.left = 20 + Math.random() * 60 + "%";
+      flake.style.top = 30 + Math.random() * 40 + "%";
+      flake.style.fontSize = 1.2 + Math.random() * 1.6 + "rem";
+      document.body.appendChild(flake);
+      setTimeout(() => flake.remove(), 1100);
+    }
+  }
+
+  async function usePower(id) {
+    if (!powers[id] || playMode !== "bot" || gameOver || analyzeMode || busy) return;
+    if (id === "freeze") {
+      powers.freeze = false;
+      freezeNextBot = true;
+      statusEl.textContent = "❄️ Заморозка! Бот замедлен и ослаблен";
+      ChessExtras.speak("Заморозка! Бот замешкался.");
+      showEmojiBurst("❄️");
+    } else if (id === "golden") {
+      const state = game.getState();
+      if (state.turn !== playerSide()) {
+        statusEl.textContent = "Золотой ход только в свой ход";
+        return;
+      }
+      powers.golden = false;
+      const moves = collectMoves();
+      if (!moves.length) return;
+      const best = ChessBot.pickMove(game, moves, Math.max(difficulty, 6)) || moves[0];
+      statusEl.textContent = "✨ Золотой ход!";
+      ChessExtras.speak("Золотой ход!");
+      showEmojiBurst("✨");
+      syncPowerBar();
+      const result = await performMove(best, state.turn, moves, best.promotion ? "q" : null);
+      if (result && result.ok) scheduleBotMove();
+      return;
+    } else if (id === "fanfare") {
+      powers.fanfare = false;
+      confettiBurst();
+      ChessSfx.play("mate");
+      const line = activeBoss
+        ? activeBoss.taunt
+        : "Ты справишься! Давай ещё один сильный ход.";
+      statusEl.textContent = "🎆 " + line;
+      ChessExtras.speak(line);
+    }
+    syncPowerBar();
   }
 
   function showHome() {
@@ -818,9 +1045,11 @@
     clock = null;
     clearBotTimer();
     disconnectNetwork();
+    activeBoss = null;
     hideAllScreens();
     setLobbyLayout(false);
     home.hidden = false;
+    refreshHomeMeta();
   }
 
   function showMode() {
@@ -830,6 +1059,7 @@
     hideAllScreens();
     setLobbyLayout(false);
     modeScreen.hidden = false;
+    refreshHomeMeta();
   }
 
 
@@ -1431,6 +1661,31 @@
     if (result.status === "check") ChessSfx.play("check");
     onMoveClock(side);
 
+    if (!analyzeMode && side === playerSide()) {
+      if (captured) {
+        captureCombo += 1;
+        if (captureCombo >= 2) {
+          showComboFloat(captureCombo);
+          ChessSfx.play("check");
+          if (captureCombo === 2) {
+            const q = ChessExtras.progressDailyQuest("combo");
+            if (q && q.done) toastAchievement({ title: "Квест дня!", desc: q.title });
+          }
+          if (captureCombo >= 3) {
+            toastAchievement(ChessExtras.unlockAchievement("combo3"));
+          }
+        }
+      } else {
+        captureCombo = 0;
+      }
+    } else if (!analyzeMode && side !== playerSide()) {
+      captureCombo = 0;
+    }
+
+    if (activeBoss && side === botSide() && Math.random() < 0.28) {
+      statusEl.textContent = activeBoss.emoji + " " + activeBoss.taunt;
+    }
+
     if (
       playMode === "network" &&
       !applyingNetworkMove &&
@@ -1449,6 +1704,8 @@
         ChessExtras.speak("Отлично! Задание выполнено.");
         if (puzzleMode.kind === "mate") {
           toastAchievement(ChessExtras.unlockAchievement("mate1"));
+          const q = ChessExtras.progressDailyQuest("mate");
+          if (q && q.done) toastAchievement({ title: "Квест дня!", desc: q.title });
         } else {
           toastAchievement(ChessExtras.unlockAchievement("fork"));
         }
@@ -1589,11 +1846,15 @@
     busy = true;
     renderBoard();
 
+    const frozen = freezeNextBot;
+    if (frozen) freezeNextBot = false;
     // пауза «думает», чтобы ход не выглядел мгновенным
-    const thinkMs =
+    let thinkMs =
       difficulty === 8
         ? 1100 + Math.floor(Math.random() * 700)
         : 650 + difficulty * 90 + Math.floor(Math.random() * 450);
+    if (frozen) thinkMs += 2200;
+    const botLevel = frozen ? 1 : difficulty;
     botTimer = setTimeout(async () => {
       botTimer = null;
       const now = game.getState();
@@ -1610,7 +1871,7 @@
         return;
       }
 
-      const choice = ChessBot.pickMove(game, moves, difficulty);
+      const choice = ChessBot.pickMove(game, moves, botLevel);
       await performMove(choice, bot, moves, choice.promotion ? "q" : null);
     }, thinkMs);
   }
@@ -1696,6 +1957,12 @@
     rematchPending = false;
     hintUsed = false;
     usedHintThisGame = false;
+    captureCombo = 0;
+    freezeNextBot = false;
+    powers = { freeze: true, golden: true, fanfare: true };
+    if (options && options.boss) activeBoss = options.boss;
+    else if (!(options && options.rematchBoss)) activeBoss = null;
+
     showRematchButton(false);
     if (levelMeta) levelMeta.hidden = mode !== "bot";
     if (analyzeBar) analyzeBar.hidden = true;
@@ -1713,12 +1980,13 @@
           : timeControlId;
     startClock(tc);
     syncAnalyzeButton();
+    syncPowerBar();
     renderBoard();
     renderMoveLog();
     showBoard();
     if (teacherOn) setTeacherComment(null);
     if (mode === "network") toastAchievement(ChessExtras.unlockAchievement("network"));
-    if (mode === "bot" && difficulty === 8) {
+    if (mode === "bot" && difficulty === 8 && !activeBoss) {
       toastAchievement(ChessExtras.unlockAchievement("magnus"));
     }
     if (options && options.daily) {
@@ -1727,6 +1995,10 @@
     if (puzzleMode && puzzleMode.goal) {
       statusEl.textContent = puzzleMode.goal;
       ChessExtras.speak(puzzleMode.goal);
+    }
+    if (activeBoss) {
+      statusEl.textContent =
+        activeBoss.emoji + " " + activeBoss.name + " · ур. " + activeBoss.level;
     }
     if (mode === "bot" && myColor === "b") {
       scheduleBotMove();
@@ -2056,12 +2328,21 @@
       return;
     }
     if (playMode === "bot") {
-      startGame(
-        "bot",
-        customFen
-          ? { fen: customFen, daily: true, myColor }
-          : { myColor }
-      );
+      if (activeBoss) {
+        startGame("bot", {
+          myColor: "w",
+          timeControlId: "off",
+          boss: activeBoss,
+          rematchBoss: true,
+        });
+      } else {
+        startGame(
+          "bot",
+          customFen
+            ? { fen: customFen, daily: true, myColor }
+            : { myColor }
+        );
+      }
     } else if (playMode === "hotseat") startGame("hotseat", { timeControlId });
     else if (playMode === "puzzle") {
       if (lastPuzzleKind === "mate") startMatePuzzle();
@@ -2271,6 +2552,26 @@
   });
   btnModeBack.addEventListener("click", showHome);
   btnModeBot.addEventListener("click", showDifficulty);
+  const btnModeBoss = document.getElementById("btn-mode-boss");
+  if (btnModeBoss) btnModeBoss.addEventListener("click", showBosses);
+  const btnBossBack = document.getElementById("btn-boss-back");
+  if (btnBossBack) btnBossBack.addEventListener("click", showMode);
+  const btnBossOpen = document.getElementById("btn-boss-open");
+  if (btnBossOpen) {
+    btnBossOpen.addEventListener("click", () => {
+      const extrasPanel = document.getElementById("extras-panel");
+      if (extrasPanel) extrasPanel.hidden = true;
+      showBosses();
+    });
+  }
+  const powerBar = document.getElementById("power-bar");
+  if (powerBar) {
+    powerBar.addEventListener("click", (event) => {
+      const btn = event.target.closest("[data-power]");
+      if (!btn) return;
+      usePower(btn.getAttribute("data-power"));
+    });
+  }
   btnModeHotseat.addEventListener("click", () =>
     startGame("hotseat", { timeControlId })
   );
@@ -2354,8 +2655,12 @@
       showNetwork();
       return;
     }
-    if (playMode === "bot") showDifficulty();
-    else showMode();
+    if (playMode === "bot") {
+      if (activeBoss) showBosses();
+      else showDifficulty();
+      return;
+    }
+    showMode();
   });
   btnTeacher.addEventListener("click", () => {
     if (analyzeMode) return;
@@ -2538,4 +2843,5 @@
 
   document.addEventListener("pointerdown", () => ChessSfx.unlock(), { once: true });
   refreshExtrasPanel();
+  refreshHomeMeta();
 })();

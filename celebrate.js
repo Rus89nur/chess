@@ -29,18 +29,46 @@
     return "Новогодняя победа! 🎄";
   }
 
-  function showFirstWinCelebration() {
+  function showCelebration(options) {
+    const opts = options || {};
     return new Promise((resolve) => {
       const overlay = document.createElement("div");
       overlay.className = "win-overlay";
+      const shareBtn = opts.shareText
+        ? '<button type="button" class="btn btn-tool win-share">Поделиться</button>'
+        : "";
       overlay.innerHTML =
         '<canvas class="win-fireworks" aria-hidden="true"></canvas>' +
         '<p class="win-banner">' +
-        seasonFinaleMessage() +
+        (opts.title || seasonFinaleMessage()) +
         "</p>" +
-        '<p class="win-sub">Мы рады, что вы выбрали наш сайт</p>' +
-        '<button type="button" class="btn btn-play-hero win-close">Отлично</button>';
+        '<p class="win-sub">' +
+        (opts.subtitle || "Мы рады, что вы выбрали наш сайт") +
+        "</p>" +
+        '<div class="win-actions">' +
+        shareBtn +
+        '<button type="button" class="btn btn-play-hero win-close">Отлично</button>' +
+        "</div>";
       document.body.appendChild(overlay);
+
+      if (opts.shareText) {
+        const share = overlay.querySelector(".win-share");
+        if (share) {
+          share.addEventListener("click", async () => {
+            const text = opts.shareText;
+            try {
+              if (navigator.share) {
+                await navigator.share({ text: text });
+              } else if (navigator.clipboard && navigator.clipboard.writeText) {
+                await navigator.clipboard.writeText(text);
+                share.textContent = "Скопировано!";
+              } else {
+                window.prompt("Скопируй:", text);
+              }
+            } catch (_) {}
+          });
+        }
+      }
 
       const canvas = overlay.querySelector("canvas");
       const ctx = canvas.getContext("2d");
@@ -100,5 +128,12 @@
     });
   }
 
-  global.ChessCelebrate = { showFirstWinCelebration };
+  function showFirstWinCelebration() {
+    return showCelebration({
+      title: seasonFinaleMessage(),
+      subtitle: "Мы рады, что вы выбрали наш сайт",
+    });
+  }
+
+  global.ChessCelebrate = { showFirstWinCelebration, showCelebration };
 })(typeof window !== "undefined" ? window : globalThis);

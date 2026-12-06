@@ -74,7 +74,8 @@
         body.lobby-home #screen-home,
         body.lobby-home #screen-mode,
         body.lobby-home #screen-network,
-        body.lobby-home #screen-difficulty {
+        body.lobby-home #screen-difficulty,
+        body.lobby-home #screen-bosses {
           margin-left: min(28vw, 260px);
         }
       }
@@ -802,7 +803,8 @@
 
       #screen-mode,
       #screen-network,
-      #screen-difficulty {
+      #screen-difficulty,
+      #screen-bosses {
         background:
           linear-gradient(180deg, #ffffff 0%, #fff7ed 55%, #ffe4e6 100%);
         border: 1px solid color-mix(in srgb, #fca5a5 55%, white 30%);
@@ -810,6 +812,28 @@
           0 0 0 1px color-mix(in srgb, #fbbf24 40%, transparent),
           0 22px 48px rgba(127, 29, 29, 0.28);
         color: #3f3f46;
+      }
+
+      #screen-bosses {
+        width: min(92vw, 460px);
+        padding: 1.5rem 1.25rem;
+        text-align: center;
+        border-radius: 18px;
+        color: #3f3f46;
+      }
+
+      #screen-bosses h1,
+      #screen-bosses p {
+        color: inherit;
+      }
+
+      #screen-bosses .boss-card {
+        background: #fff;
+        color: #3f3f46;
+      }
+
+      #screen-bosses .boss-card p {
+        color: #52525b;
       }
 
       #screen-mode {
@@ -1296,6 +1320,189 @@
         0% { opacity: 0; transform: translate(-50%, -40%) scale(0.6); }
         25% { opacity: 1; transform: translate(-50%, -50%) scale(1.15); }
         100% { opacity: 0; transform: translate(-50%, -70%) scale(1); }
+      }
+
+      .streak-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        margin: 0 0 0.75rem;
+        padding: 0.35rem 0.75rem;
+        border-radius: 999px;
+        background: color-mix(in srgb, #ea580c 35%, transparent);
+        border: 1px solid color-mix(in srgb, #fb923c 55%, transparent);
+        color: #ffedd5;
+        font-size: 0.85rem;
+        font-weight: 700;
+      }
+
+      .streak-pill[hidden] {
+        display: none !important;
+      }
+
+      .quest-card {
+        margin: 0 0 0.85rem;
+        padding: 0.65rem 0.75rem;
+        border-radius: 12px;
+        background: color-mix(in srgb, #1d4ed8 28%, transparent);
+        border: 1px solid color-mix(in srgb, #93c5fd 35%, transparent);
+        color: #e2e8f0;
+        font-size: 0.82rem;
+        line-height: 1.35;
+      }
+
+      .quest-card strong {
+        color: #fde68a;
+      }
+
+      .btn-mode-lg.boss {
+        background: linear-gradient(135deg, #9f1239, #ea580c 55%, #fbbf24);
+        color: #fff7ed;
+        border: 0;
+        box-shadow: 0 10px 28px rgba(234, 88, 12, 0.35);
+      }
+
+      .boss-grid {
+        display: grid;
+        gap: 0.75rem;
+        width: min(100%, 420px);
+      }
+
+      .boss-card {
+        appearance: none;
+        text-align: left;
+        border-radius: 16px;
+        border: 1px solid color-mix(in srgb, white 14%, transparent);
+        background: color-mix(in srgb, var(--panel) 92%, transparent);
+        color: #e2e8f0;
+        padding: 0.85rem 1rem;
+        font: inherit;
+        cursor: pointer;
+        display: grid;
+        grid-template-columns: auto 1fr;
+        gap: 0.65rem 0.85rem;
+        align-items: center;
+      }
+
+      .boss-card:hover {
+        border-color: color-mix(in srgb, white 28%, transparent);
+        transform: translateY(-1px);
+      }
+
+      .boss-emoji {
+        font-size: 2rem;
+        line-height: 1;
+      }
+
+      .boss-card h3 {
+        margin: 0;
+        font-size: 1.05rem;
+      }
+
+      .boss-card p {
+        margin: 0.2rem 0 0;
+        grid-column: 2;
+        color: #cbd5e1;
+        font-size: 0.82rem;
+      }
+
+      .boss-meta {
+        grid-column: 2;
+        font-size: 0.75rem;
+        color: #fde68a;
+        font-weight: 700;
+      }
+
+      .power-bar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.35rem;
+        justify-content: center;
+        width: 100%;
+      }
+
+      .power-bar[hidden] {
+        display: none !important;
+      }
+
+      .power-btn {
+        appearance: none;
+        border-radius: 999px;
+        border: 1px solid color-mix(in srgb, white 14%, transparent);
+        background: color-mix(in srgb, #312e81 55%, transparent);
+        color: #e0e7ff;
+        padding: 0.35rem 0.7rem;
+        font: inherit;
+        font-size: 0.78rem;
+        font-weight: 700;
+        cursor: pointer;
+      }
+
+      .power-btn:disabled {
+        opacity: 0.4;
+        cursor: default;
+      }
+
+      .combo-float {
+        position: fixed;
+        left: 50%;
+        top: 28%;
+        transform: translateX(-50%);
+        z-index: 55;
+        font-size: clamp(1.6rem, 6vw, 2.6rem);
+        font-weight: 900;
+        color: #fde68a;
+        text-shadow: 0 6px 20px rgba(0, 0, 0, 0.55);
+        pointer-events: none;
+        animation: combo-pop 0.9s ease-out forwards;
+      }
+
+      @keyframes combo-pop {
+        0% { opacity: 0; transform: translate(-50%, 12px) scale(0.7); }
+        30% { opacity: 1; transform: translate(-50%, 0) scale(1.15); }
+        100% { opacity: 0; transform: translate(-50%, -24px) scale(1); }
+      }
+
+      .boss-intro {
+        position: fixed;
+        inset: 0;
+        z-index: 70;
+        display: grid;
+        place-items: center;
+        background: rgba(2, 8, 23, 0.78);
+        padding: 1rem;
+      }
+
+      .boss-intro-card {
+        width: min(92vw, 380px);
+        padding: 1.25rem;
+        border-radius: 18px;
+        background: color-mix(in srgb, var(--panel) 94%, transparent);
+        border: 1px solid color-mix(in srgb, white 14%, transparent);
+        text-align: center;
+        color: #e2e8f0;
+      }
+
+      .boss-intro-card .boss-emoji {
+        font-size: 3rem;
+      }
+
+      .boss-intro-card h2 {
+        margin: 0.4rem 0;
+      }
+
+      .boss-intro-card p {
+        margin: 0 0 1rem;
+        color: #cbd5e1;
+      }
+
+      .win-actions {
+        position: relative;
+        z-index: 1;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        justify-content: center;
       }
 
       .move-log {
@@ -2014,7 +2221,7 @@
     </style>
   </head>
   <body>
-    <p class="version" id="app-version">v1.13.1</p>
+    <p class="version" id="app-version">v1.14.0</p>
     <div class="music-dock">
       <button type="button" class="music-toggle" id="music-toggle" aria-pressed="true">♪ музыка</button>
       <label class="sr-only" for="music-track">Трек</label>
@@ -2039,7 +2246,10 @@
       <h3>Задания</h3>
       <button type="button" class="btn btn-tool" id="btn-daily" style="width:100%;margin-bottom:0.35rem">Челлендж дня</button>
       <button type="button" class="btn btn-tool" id="btn-fork-puzzle" style="width:100%;margin-bottom:0.35rem">Пазл: вилка</button>
-      <button type="button" class="btn btn-tool" id="btn-mate-puzzle" style="width:100%">Пазл: мат в 1</button>
+      <button type="button" class="btn btn-tool" id="btn-mate-puzzle" style="width:100%;margin-bottom:0.35rem">Пазл: мат в 1</button>
+      <button type="button" class="btn btn-tool" id="btn-boss-open" style="width:100%">⚔ Босс-арена</button>
+      <h3>Квест дня</h3>
+      <p id="quest-panel-text" style="margin:0;font-size:0.78rem;color:#cbd5e1"></p>
     </aside>
     <audio id="bg-music" loop preload="auto" playsinline>
       <source src="assets/audio/jingle-bells.m4a" type="audio/mp4" />
@@ -2158,12 +2368,15 @@
         <img src="assets/ny/tree-small.png" alt="" width="140" height="179" decoding="async" />
         <div class="ny-card-drift" id="ny-card-drift"></div>
       </div>
+      <p class="streak-pill" id="streak-pill" hidden>🔥 Серия: 0</p>
+      <div class="quest-card" id="home-quest" hidden></div>
       <p class="ny-lead">Праздничное лобби: сыграй партию под снег и гирлянду.</p>
       <button type="button" class="btn btn-play-hero" id="btn-play">Играть</button>
     </section>
 
     <section id="screen-mode" class="screen" hidden aria-label="Режим игры">
       <div class="mode-actions">
+        <button type="button" class="btn btn-mode-lg boss" id="btn-mode-boss">⚔ Босс-арена</button>
         <button type="button" class="btn btn-mode-lg bot" id="btn-mode-bot">Играть с ботом</button>
         <button type="button" class="btn btn-mode-lg net" id="btn-mode-network">Играть по сети</button>
         <button type="button" class="btn btn-mode-lg" id="btn-mode-hotseat">Играть на одном экране</button>
@@ -2172,6 +2385,13 @@
         <button type="button" class="btn btn-mode-lg" id="btn-mode-mate">Пазлы: мат в 1</button>
         <button type="button" class="btn btn-tool btn-back-small" id="btn-mode-back">Назад</button>
       </div>
+    </section>
+
+    <section id="screen-bosses" class="screen" hidden aria-label="Босс-арена">
+      <h1 style="margin:0 0 0.5rem;font-size:clamp(1.4rem,4vw,1.8rem)">Босс-арена</h1>
+      <p style="margin:0 0 0.85rem;color:#cbd5e1;max-width:36ch">Выбери противника. У каждого свой характер, сила и фразы. Победа открывает достижение!</p>
+      <div class="boss-grid" id="boss-grid"></div>
+      <button type="button" class="btn btn-tool btn-back-small" id="btn-boss-back" style="margin-top:0.85rem">Назад</button>
     </section>
 
     
@@ -2249,6 +2469,11 @@
         <div class="clock" id="clock-w" aria-label="Часы белых">5:00</div>
         <div class="clock" id="clock-b" aria-label="Часы чёрных">5:00</div>
       </div>
+      <div class="power-bar" id="power-bar" hidden aria-label="Суперсилы">
+        <button type="button" class="power-btn" data-power="freeze" id="power-freeze">❄️ Заморозка</button>
+        <button type="button" class="power-btn" data-power="golden" id="power-golden">✨ Золотой ход</button>
+        <button type="button" class="power-btn" data-power="fanfare" id="power-fanfare">🎆 Салют</button>
+      </div>
       <div class="board-actions" id="board-actions">
         <button type="button" class="btn btn-tool" id="btn-resign">Сдаться</button>
         <button type="button" class="btn btn-tool" id="btn-draw">Ничья</button>
@@ -2296,15 +2521,15 @@
     </section>
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.5/peerjs.min.js"></script>
-    <script src="accounts.js?v=1.13.1"></script>
-    <script src="chess.js?v=1.13.1"></script>
-    <script src="network.js?v=1.13.1"></script>
-    <script src="celebrate.js?v=1.13.1"></script>
-    <script src="bot.js?v=1.13.1"></script>
-    <script src="teacher.js?v=1.13.1"></script>
-    <script src="music.js?v=1.13.1"></script>
-    <script src="sfx.js?v=1.13.1"></script>
-    <script src="extras.js?v=1.13.1"></script>
-    <script src="app.js?v=1.13.1"></script>
+    <script src="accounts.js?v=1.14.0"></script>
+    <script src="chess.js?v=1.14.0"></script>
+    <script src="network.js?v=1.14.0"></script>
+    <script src="celebrate.js?v=1.14.0"></script>
+    <script src="bot.js?v=1.14.0"></script>
+    <script src="teacher.js?v=1.14.0"></script>
+    <script src="music.js?v=1.14.0"></script>
+    <script src="sfx.js?v=1.14.0"></script>
+    <script src="extras.js?v=1.14.0"></script>
+    <script src="app.js?v=1.14.0"></script>
   </body>
 </html>
