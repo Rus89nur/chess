@@ -276,14 +276,60 @@
     return voiceOn;
   }
 
+  let cachedVoice = null;
+  let voicesReady = false;
+
+  function pickTeacherVoice() {
+    if (!window.speechSynthesis) return null;
+    const voices = window.speechSynthesis.getVoices() || [];
+    if (!voices.length) return null;
+    const ru = voices.filter((v) => /^ru\b/i.test(v.lang) || /russian|русский/i.test(v.name));
+    const pool = ru.length ? ru : voices;
+    const prefer = [
+      /milena|irina|tanya|ksenia|oksana|katya|alena|lera/i,
+      /female|женщин/i,
+      /google.*ru|yandex|premium|enhanced|neural|natural/i,
+    ];
+    for (let i = 0; i < prefer.length; i++) {
+      const found = pool.find((v) => prefer[i].test(v.name));
+      if (found) return found;
+    }
+    return pool[0] || null;
+  }
+
+  function ensureVoices() {
+    if (!window.speechSynthesis) return;
+    const apply = () => {
+      cachedVoice = pickTeacherVoice();
+      voicesReady = Boolean(cachedVoice) || (window.speechSynthesis.getVoices() || []).length > 0;
+    };
+    apply();
+    if (typeof window.speechSynthesis.addEventListener === "function") {
+      window.speechSynthesis.addEventListener("voiceschanged", apply, { once: true });
+    } else {
+      window.speechSynthesis.onvoiceschanged = apply;
+    }
+  }
+
+  ensureVoices();
+
   function speak(text) {
     if (!voiceOn || !text || !window.speechSynthesis) return;
     try {
       window.speechSynthesis.cancel();
+      if (!cachedVoice) cachedVoice = pickTeacherVoice();
       const u = new SpeechSynthesisUtterance(String(text).slice(0, 180));
       u.lang = "ru-RU";
-      u.rate = 1.05;
-      window.speechSynthesis.speak(u);
+      u.rate = 0.92;
+      u.pitch = 1.08;
+      u.volume = 0.95;
+      if (cachedVoice) u.voice = cachedVoice;
+      // небольшая пауза после отмены, иначе на части браузеров голос «ломается»
+      setTimeout(() => {
+        try {
+          window.speechSynthesis.speak(u);
+        } catch (_) {}
+      }, 40);
     } catch (_) {}
   }
 

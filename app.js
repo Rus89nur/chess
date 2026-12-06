@@ -1589,7 +1589,11 @@
     busy = true;
     renderBoard();
 
-    const thinkMs = difficulty === 8 ? 900 : 220 + difficulty * 70;
+    // пауза «думает», чтобы ход не выглядел мгновенным
+    const thinkMs =
+      difficulty === 8
+        ? 1100 + Math.floor(Math.random() * 700)
+        : 650 + difficulty * 90 + Math.floor(Math.random() * 450);
     botTimer = setTimeout(async () => {
       botTimer = null;
       const now = game.getState();
