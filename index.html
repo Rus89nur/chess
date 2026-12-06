@@ -848,6 +848,65 @@
         font-size: clamp(1.7rem, 7.5vw, 3.6rem);
       }
 
+      .piece.has-image,
+      .fly-piece.has-image {
+        display: grid;
+        place-items: center;
+        transform: scale(1);
+        line-height: 0;
+        -webkit-text-stroke: 0;
+        text-shadow: none;
+      }
+
+      .piece.has-image img,
+      .fly-piece.has-image img,
+      .style-legend-icon.has-image img,
+      .style-preview .picon.has-image img {
+        width: 92%;
+        height: 92%;
+        object-fit: contain;
+        pointer-events: none;
+        user-select: none;
+      }
+
+      .style-legend-icon.has-image {
+        display: grid;
+        place-items: center;
+        width: 1.35rem;
+        height: 1.35rem;
+      }
+
+      .style-legend-icon.has-image img {
+        width: 100%;
+        height: 100%;
+      }
+
+      .style-preview .picon.has-image {
+        display: grid;
+        place-items: center;
+        width: 90%;
+        height: 90%;
+      }
+
+      body.piece-style-images .piece.white,
+      body.piece-style-images .fly-piece.white {
+        filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.35));
+      }
+
+      body.piece-style-images .piece.black,
+      body.piece-style-images .fly-piece.black {
+        filter: brightness(0.48) saturate(0.85) contrast(1.2)
+          drop-shadow(0 2px 2px rgba(0, 0, 0, 0.5));
+      }
+
+      body.piece-style-images .square {
+        font-size: clamp(1.9rem, 8vw, 3.8rem);
+      }
+
+      .style-preview.preview-images .picon.black {
+        filter: brightness(0.48) saturate(0.85) contrast(1.2);
+      }
+
       .style-toggle {
         position: fixed;
         top: auto;
@@ -1283,7 +1342,7 @@
     </style>
   </head>
   <body>
-    <p class="version" id="app-version">v1.8.2</p>
+    <p class="version" id="app-version">v1.9.0</p>
     
     <button type="button" class="account-btn" id="account-btn">аккаунт</button>
     <div class="account-modal" id="account-modal" hidden>

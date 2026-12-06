@@ -153,6 +153,28 @@
         p: "цыплёнок",
       },
     },
+    verity: {
+      id: "verity",
+      title: "Верити",
+      board: { light: "#fff8dc", dark: "#3d2b1f" },
+      images: {
+        k: "assets/verity/k.png",
+        q: "assets/verity/q.png",
+        r: "assets/verity/r.png",
+        b: "assets/verity/b.png",
+        n: "assets/verity/n.png",
+        p: "assets/verity/p.png",
+      },
+      glyphs: { k: "😀", q: "💗", r: "😈", b: "💙", n: "😼", p: "🙂" },
+      hints: {
+        k: "Верити-король",
+        q: "Lovity",
+        r: "Cruelty",
+        b: "Falsity",
+        n: "ушастый Верити",
+        p: "Верити",
+      },
+    },
   };
 
   const ANIM_MS = 280;
@@ -430,13 +452,49 @@
     return previewStyle || pieceStyle;
   }
 
+  function currentStyle() {
+    return STYLES[activeStyleId()] || STYLES.classic;
+  }
+
   function currentGlyphs() {
-    return (STYLES[activeStyleId()] || STYLES.classic).glyphs;
+    return currentStyle().glyphs;
   }
 
   function glyphFor(piece) {
     if (!piece) return "";
     return currentGlyphs()[piece.type] || "";
+  }
+
+  function imageFor(pieceOrType) {
+    const style = currentStyle();
+    if (!style.images) return "";
+    const type =
+      typeof pieceOrType === "string" ? pieceOrType : pieceOrType && pieceOrType.type;
+    return (type && style.images[type]) || "";
+  }
+
+  function fillPieceVisual(el, pieceOrType, color) {
+    const type =
+      typeof pieceOrType === "string" ? pieceOrType : pieceOrType && pieceOrType.type;
+    const imgSrc = imageFor(type);
+    el.replaceChildren();
+    el.classList.toggle("has-image", Boolean(imgSrc));
+    if (imgSrc) {
+      const img = document.createElement("img");
+      img.src = imgSrc;
+      img.alt = (PIECE_NAMES[type] || type || "") + "";
+      img.draggable = false;
+      el.appendChild(img);
+    } else {
+      el.textContent =
+        (typeof pieceOrType === "string"
+          ? currentGlyphs()[pieceOrType]
+          : glyphFor(pieceOrType)) || "";
+    }
+    if (color) {
+      el.classList.toggle("white", color === "w");
+      el.classList.toggle("black", color === "b");
+    }
   }
 
   function renderStylePreview(styleId) {
@@ -472,7 +530,9 @@
     ];
 
     stylePreview.className =
-      "style-preview" + (style.themed === false ? " preview-classic" : " preview-themed");
+      "style-preview" +
+      (style.themed === false ? " preview-classic" : " preview-themed") +
+      (style.images ? " preview-images" : "");
     stylePreview.style.setProperty("--preview-light", board.light);
     stylePreview.style.setProperty("--preview-dark", board.dark);
     stylePreview.replaceChildren();
@@ -482,7 +542,16 @@
         sq.className = "pq " + ((r + c) % 2 === 0 ? "light" : "dark");
         const icon = document.createElement("span");
         icon.className = "picon " + (cell.c === "w" ? "white" : "black");
-        icon.textContent = glyphs[cell.t] || "";
+        if (style.images && style.images[cell.t]) {
+          icon.classList.add("has-image");
+          const img = document.createElement("img");
+          img.src = style.images[cell.t];
+          img.alt = "";
+          img.draggable = false;
+          icon.appendChild(img);
+        } else {
+          icon.textContent = glyphs[cell.t] || "";
+        }
         sq.appendChild(icon);
         stylePreview.appendChild(sq);
       });
@@ -504,7 +573,16 @@
 
       const icon = document.createElement("span");
       icon.className = "style-legend-icon";
-      icon.textContent = style.glyphs[key] || "";
+      if (style.images && style.images[key]) {
+        icon.classList.add("has-image");
+        const img = document.createElement("img");
+        img.src = style.images[key];
+        img.alt = "";
+        img.draggable = false;
+        icon.appendChild(img);
+      } else {
+        icon.textContent = style.glyphs[key] || "";
+      }
 
       const text = document.createElement("span");
       text.className = "style-legend-text";
@@ -527,6 +605,7 @@
     const board = style.board || STYLES.classic.board;
 
     document.body.classList.toggle("piece-style-themed", style.themed !== false);
+    document.body.classList.toggle("piece-style-images", Boolean(style.images));
     document.body.style.setProperty("--light-sq", board.light);
     document.body.style.setProperty("--dark-sq", board.dark);
 
@@ -896,7 +975,7 @@
         if (piece) {
           const span = document.createElement("span");
           span.className = "piece " + (piece.color === "w" ? "white" : "black");
-          span.textContent = glyphFor(piece) || "";
+          fillPieceVisual(span, piece, piece.color);
           if (
             mateEffect &&
             piece.type === "k" &&
@@ -941,7 +1020,7 @@
       const toBox = toSquare.getBoundingClientRect();
       const fly = document.createElement("div");
       fly.className = "fly-piece " + (piece.color === "w" ? "white" : "black");
-      fly.textContent = glyphFor(piece) || "";
+      fillPieceVisual(fly, piece, piece.color);
       fly.style.left = fromBox.left + "px";
       fly.style.top = fromBox.top + "px";
       fly.style.width = fromBox.width + "px";
