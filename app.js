@@ -1437,19 +1437,29 @@
     showMode();
   });
   btnNetCreate.addEventListener("click", async () => {
+    btnNetCreate.disabled = true;
+    btnNetJoin.disabled = true;
     setNetStatus("Создаём комнату…", false);
     try {
       await network.createRoom();
     } catch (err) {
       setNetStatus((err && err.message) || "Ошибка", true);
+    } finally {
+      btnNetCreate.disabled = false;
+      btnNetJoin.disabled = false;
     }
   });
   btnNetJoin.addEventListener("click", async () => {
+    btnNetCreate.disabled = true;
+    btnNetJoin.disabled = true;
     setNetStatus("Подключаемся…", false);
     try {
       await network.joinRoom(netCodeInput.value);
     } catch (err) {
       setNetStatus((err && err.message) || "Ошибка", true);
+    } finally {
+      btnNetCreate.disabled = false;
+      btnNetJoin.disabled = false;
     }
   });
   netCodeInput.addEventListener("keydown", (event) => {
