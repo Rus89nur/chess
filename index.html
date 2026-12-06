@@ -64,21 +64,29 @@
 
       @media (max-width: 720px) {
         .ny-bg-tree {
-          width: min(48vw, 200px);
+          width: min(42vw, 170px);
           left: 0.15rem;
-        }
-
-        body {
-          padding-bottom: 4.5rem;
         }
       }
 
+      /* Лобби чуть правее, чтобы ёлка слева была видна */
       @media (min-width: 900px) {
-        body {
-          justify-items: end;
-          padding-left: min(44vw, 380px);
-          padding-right: max(2rem, 6vw);
+        body.lobby-home #screen-home,
+        body.lobby-home #screen-mode,
+        body.lobby-home #screen-network,
+        body.lobby-home #screen-difficulty {
+          margin-left: min(28vw, 260px);
         }
+      }
+
+      body.on-board {
+        place-items: center;
+        padding: 0.6rem 0.6rem 1rem;
+      }
+
+      body.on-board .ny-bg-tree {
+        opacity: 0.35;
+        width: min(28vw, 180px);
       }
 
       .ny-snow {
@@ -202,10 +210,13 @@
       }
 
       #screen-board {
-        width: min(98vw, 760px);
+        width: min(96vw, 720px, calc(100dvh - 9.5rem));
+        max-width: 100%;
         display: grid;
-        gap: 0.85rem;
+        gap: 0.55rem;
         justify-items: center;
+        justify-self: center;
+        margin: 0 auto;
       }
 
       .board-toolbar {
@@ -225,7 +236,9 @@
 
       .board-wrap {
         position: relative;
-        width: min(96vw, 720px);
+        width: min(96vw, 720px, calc(100dvh - 11.5rem));
+        max-width: 100%;
+        margin: 0 auto;
       }
 
       .board {
@@ -1677,7 +1690,7 @@
     </style>
   </head>
   <body>
-    <p class="version" id="app-version">v1.11.1</p>
+    <p class="version" id="app-version">v1.11.2</p>
     <div class="music-dock">
       <button type="button" class="music-toggle" id="music-toggle" aria-pressed="true">♪ музыка</button>
       <label class="sr-only" for="music-track">Трек</label>
@@ -1881,13 +1894,13 @@
     </section>
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.5/peerjs.min.js"></script>
-    <script src="accounts.js?v=1.11.1"></script>
-    <script src="chess.js?v=1.11.1"></script>
-    <script src="network.js?v=1.11.1"></script>
-    <script src="celebrate.js?v=1.11.1"></script>
-    <script src="bot.js?v=1.11.1"></script>
-    <script src="teacher.js?v=1.11.1"></script>
-    <script src="music.js?v=1.11.1"></script>
-    <script src="app.js?v=1.11.1"></script>
+    <script src="accounts.js?v=1.11.2"></script>
+    <script src="chess.js?v=1.11.2"></script>
+    <script src="network.js?v=1.11.2"></script>
+    <script src="celebrate.js?v=1.11.2"></script>
+    <script src="bot.js?v=1.11.2"></script>
+    <script src="teacher.js?v=1.11.2"></script>
+    <script src="music.js?v=1.11.2"></script>
+    <script src="app.js?v=1.11.2"></script>
   </body>
 </html>

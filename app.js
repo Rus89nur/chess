@@ -763,6 +763,11 @@
     if (promoChoices) promoChoices.replaceChildren();
   }
 
+  function setLobbyLayout(onBoard) {
+    document.body.classList.toggle("on-board", Boolean(onBoard));
+    document.body.classList.toggle("lobby-home", !onBoard);
+  }
+
   function hideAllScreens() {
     hidePromotion();
     home.hidden = true;
@@ -776,12 +781,14 @@
     clearBotTimer();
     disconnectNetwork();
     hideAllScreens();
+    setLobbyLayout(false);
     home.hidden = false;
   }
 
   function showMode() {
     clearBotTimer();
     hideAllScreens();
+    setLobbyLayout(false);
     modeScreen.hidden = false;
   }
 
@@ -804,6 +811,7 @@
   function showNetwork() {
     clearBotTimer();
     hideAllScreens();
+    setLobbyLayout(false);
     networkScreen.hidden = false;
     setNetStatus("");
     if (netCodeInput) netCodeInput.value = "";
@@ -816,12 +824,14 @@
   function showDifficulty() {
     clearBotTimer();
     hideAllScreens();
+    setLobbyLayout(false);
     difficultyScreen.hidden = false;
     syncLevelUI();
   }
 
   function showBoard() {
     hideAllScreens();
+    setLobbyLayout(true);
     boardScreen.hidden = false;
     if (boardMeta) boardMeta.hidden = playMode !== "bot";
   }
@@ -1633,6 +1643,7 @@
   buildStyleUI();
   loadStylePanelOpen();
   refreshAccountButton();
+  setLobbyLayout(false);
   startNySnow();
   document.addEventListener("pointerdown", unlockMusicOnce, { once: true });
   document.addEventListener("keydown", unlockMusicOnce, { once: true });
