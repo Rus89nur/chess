@@ -1502,39 +1502,117 @@
   function startNySnow() {
     const layer = document.getElementById("ny-snow");
     const drift = document.getElementById("ny-drift");
+    const scene = document.querySelector(".ny-scene");
+    const cardTree = document.querySelector(".ny-card-tree");
     const cardDrift = document.getElementById("ny-card-drift");
-    if (!layer || layer.childElementCount) return;
+    if (!layer || layer.dataset.ready === "1") return;
+    layer.dataset.ready = "1";
 
-    const count = window.matchMedia("(max-width: 640px)").matches ? 34 : 52;
-    for (let i = 0; i < count; i++) {
-      const flake = document.createElement("span");
-      flake.className = "ny-flake";
-      flake.textContent = Math.random() > 0.72 ? "❄" : "•";
-      flake.style.left = Math.random() * 100 + "%";
-      flake.style.fontSize = 0.45 + Math.random() * 0.95 + "rem";
-      flake.style.animationDuration = 7 + Math.random() * 10 + "s";
-      flake.style.animationDelay = -Math.random() * 12 + "s";
-      flake.style.opacity = String(0.35 + Math.random() * 0.55);
-      layer.appendChild(flake);
+    const cols = 48;
+    const heights = new Array(cols).fill(56);
+    let settledCount = 0;
+    const settledMax = 420;
+    let cardH = 16;
+    const cardMax = 36;
+
+    function syncDrift() {
+      const maxH = Math.max.apply(null, heights);
+      const avg =
+        heights.reduce((sum, h) => sum + h, 0) / Math.max(1, heights.length);
+      const driftH = Math.round(maxH * 0.72 + avg * 0.28);
+      if (drift) drift.style.setProperty("--drift-h", driftH + "px");
+      if (scene) scene.style.setProperty("--drift-h", driftH + "px");
+      document.documentElement.style.setProperty("--drift-h", driftH + "px");
     }
 
-    let driftH = 48;
-    let cardH = 16;
-    const driftMax = Math.min(160, Math.round(window.innerHeight * 0.22));
-    const cardMax = 34;
-    if (drift) drift.style.setProperty("--drift-h", driftH + "px");
-    if (cardDrift) cardDrift.style.setProperty("--card-drift-h", cardH + "px");
+    function landYForX(x) {
+      const w = window.innerWidth || 1;
+      const idx = Math.max(0, Math.min(cols - 1, Math.floor((x / w) * cols)));
+      return window.innerHeight - heights[idx] + 4;
+    }
 
-    setInterval(() => {
-      if (drift && driftH < driftMax) {
-        driftH = Math.min(driftMax, driftH + 2);
-        drift.style.setProperty("--drift-h", driftH + "px");
+    function settleFlake(x, size) {
+      if (settledCount >= settledMax) return;
+      const w = window.innerWidth || 1;
+      const idx = Math.max(0, Math.min(cols - 1, Math.floor((x / w) * cols)));
+      heights[idx] = Math.min(
+        Math.round(window.innerHeight * 0.34),
+        heights[idx] + 1.2 + size * 0.35
+      );
+      // соседние столбцы чуть поднимаются — куча выглядит мягче
+      if (idx > 0) heights[idx - 1] = Math.min(heights[idx - 1] + 0.45, heights[idx]);
+      if (idx < cols - 1) {
+        heights[idx + 1] = Math.min(heights[idx + 1] + 0.45, heights[idx]);
       }
-      if (cardDrift && cardH < cardMax) {
-        cardH = Math.min(cardMax, cardH + 0.6);
+
+      const settled = document.createElement("span");
+      settled.className = "ny-flake is-settled";
+      settled.textContent = Math.random() > 0.55 ? "•" : "❄";
+      settled.style.fontSize = 0.35 + size * 0.55 + "rem";
+      settled.style.opacity = String(0.75 + Math.random() * 0.25);
+      const y = window.innerHeight - heights[idx] + 2 + Math.random() * 8;
+      settled.style.transform =
+        "translate(" + x + "px, " + y + "px) rotate(" + (Math.random() * 50 - 25) + "deg)";
+      layer.appendChild(settled);
+      settledCount += 1;
+      syncDrift();
+
+      if (cardDrift && cardH < cardMax && Math.random() > 0.55) {
+        cardH = Math.min(cardMax, cardH + 0.35);
         cardDrift.style.setProperty("--card-drift-h", cardH + "px");
       }
-    }, 900);
+    }
+
+    function spawnFlake() {
+      const size = 0.45 + Math.random() * 0.9;
+      const x = Math.random() * window.innerWidth;
+      const startY = -20 - Math.random() * 40;
+      const driftX = (Math.random() - 0.5) * 70;
+      const duration = 4200 + Math.random() * 5200;
+      const flake = document.createElement("span");
+      flake.className = "ny-flake";
+      flake.textContent = Math.random() > 0.65 ? "❄" : "•";
+      flake.style.fontSize = size + "rem";
+      flake.style.opacity = String(0.7 + Math.random() * 0.3);
+      flake.style.transform = "translate(" + x + "px, " + startY + "px)";
+      layer.appendChild(flake);
+
+      const started = performance.now();
+      function frame(now) {
+        const t = Math.min(1, (now - started) / duration);
+        const ease = t * t * (3 - 2 * t);
+        const y = startY + (landYForX(x + driftX * ease) - startY) * ease;
+        const curX = x + driftX * ease;
+        flake.style.transform =
+          "translate(" + curX + "px, " + y + "px) rotate(" + t * 180 + "deg)";
+        if (t < 1) {
+          requestAnimationFrame(frame);
+          return;
+        }
+        flake.remove();
+        settleFlake(curX, size);
+      }
+      requestAnimationFrame(frame);
+    }
+
+    syncDrift();
+    if (cardDrift) cardDrift.style.setProperty("--card-drift-h", cardH + "px");
+
+    const mobile = window.matchMedia("(max-width: 640px)").matches;
+    const spawnEvery = mobile ? 220 : 140;
+    setInterval(spawnFlake, spawnEvery);
+    for (let i = 0; i < (mobile ? 8 : 14); i++) {
+      setTimeout(spawnFlake, i * 90);
+    }
+
+    // снег на маленькую ёлку на табличке
+    if (cardTree) {
+      setInterval(() => {
+        if (cardH >= cardMax) return;
+        cardH = Math.min(cardMax, cardH + 0.5);
+        if (cardDrift) cardDrift.style.setProperty("--card-drift-h", cardH + "px");
+      }, 1200);
+    }
   }
 
   const musicPlayer = ChessMusic.createMusicPlayer(

@@ -48,12 +48,32 @@
 
       .ny-bg-tree {
         position: absolute;
-        left: 50%;
-        bottom: 8%;
-        width: min(72vw, 420px);
-        height: min(78vh, 620px);
-        transform: translateX(-50%);
-        opacity: 0.92;
+        left: max(0.5rem, 2vw);
+        bottom: calc(var(--drift-h, 64px) - 8px);
+        width: min(38vw, 300px);
+        height: min(72vh, 560px);
+        opacity: 1;
+        z-index: 1;
+      }
+
+      @media (max-width: 720px) {
+        .ny-bg-tree {
+          width: min(46vw, 190px);
+          height: min(48vh, 320px);
+          left: 0.25rem;
+        }
+
+        body {
+          padding-bottom: 4.5rem;
+        }
+      }
+
+      @media (min-width: 900px) {
+        body {
+          justify-items: end;
+          padding-left: min(42vw, 360px);
+          padding-right: max(2rem, 6vw);
+        }
       }
 
       .ny-tree {
@@ -85,36 +105,48 @@
         filter: drop-shadow(0 8px 12px rgba(0, 0, 0, 0.25));
       }
 
-      .ny-tree-layer:nth-child(2) {
+      .ny-bg-tree .ny-tree-layer:nth-child(2) {
         top: 8%;
-        border-left-width: 70px;
-        border-right-width: 70px;
-        border-bottom-width: 110px;
+        border-left-width: 48px;
+        border-right-width: 48px;
+        border-bottom-width: 78px;
         border-bottom-color: #14532d;
       }
 
-      .ny-tree-layer:nth-child(3) {
+      .ny-bg-tree .ny-tree-layer:nth-child(3) {
         top: 22%;
-        border-left-width: 105px;
-        border-right-width: 105px;
-        border-bottom-width: 130px;
+        border-left-width: 72px;
+        border-right-width: 72px;
+        border-bottom-width: 92px;
         border-bottom-color: #166534;
       }
 
-      .ny-tree-layer:nth-child(4) {
+      .ny-bg-tree .ny-tree-layer:nth-child(4) {
         top: 40%;
-        border-left-width: 140px;
-        border-right-width: 140px;
-        border-bottom-width: 150px;
+        border-left-width: 98px;
+        border-right-width: 98px;
+        border-bottom-width: 108px;
         border-bottom-color: #15803d;
       }
 
-      .ny-tree-layer:nth-child(5) {
+      .ny-bg-tree .ny-tree-layer:nth-child(5) {
         top: 58%;
-        border-left-width: 175px;
-        border-right-width: 175px;
-        border-bottom-width: 170px;
+        border-left-width: 122px;
+        border-right-width: 122px;
+        border-bottom-width: 120px;
         border-bottom-color: #16a34a;
+      }
+
+      .ny-bg-tree .ny-tree-trunk {
+        position: absolute;
+        left: 50%;
+        bottom: 2%;
+        width: 32px;
+        height: 56px;
+        transform: translateX(-50%);
+        background: linear-gradient(90deg, #6b3f1f, #8b5a2b 45%, #5c3317);
+        border-radius: 6px;
+        z-index: 1;
       }
 
       .ny-tree-trunk {
@@ -146,60 +178,45 @@
         position: absolute;
         inset: 0;
         overflow: hidden;
+        z-index: 3;
       }
 
       .ny-flake {
         position: absolute;
-        top: -12px;
-        color: rgba(255, 255, 255, 0.9);
+        top: 0;
+        left: 0;
+        color: #fff;
         font-size: 0.7rem;
         line-height: 1;
-        animation-name: ny-fall;
-        animation-timing-function: linear;
-        animation-iteration-count: infinite;
-        text-shadow: 0 0 6px rgba(255, 255, 255, 0.45);
+        pointer-events: none;
+        text-shadow: 0 0 5px rgba(255, 255, 255, 0.55);
+        will-change: transform;
       }
 
-      @keyframes ny-fall {
-        0% {
-          transform: translate3d(0, -4vh, 0) rotate(0deg);
-          opacity: 0;
-        }
-        8% { opacity: 0.95; }
-        85% { opacity: 0.75; }
-        100% {
-          transform: translate3d(18px, 100vh, 0) rotate(220deg);
-          opacity: 0;
-        }
+      .ny-flake.is-settled {
+        color: #f8fafc;
+        text-shadow: none;
+        opacity: 0.95;
       }
 
       .ny-drift {
         position: absolute;
-        left: -5%;
-        right: -5%;
+        left: -8%;
+        right: -8%;
         bottom: 0;
-        height: var(--drift-h, 48px);
+        height: var(--drift-h, 64px);
         background:
-          radial-gradient(ellipse 40% 90% at 20% 100%, #fff 0%, transparent 70%),
-          radial-gradient(ellipse 45% 100% at 55% 100%, #f8fafc 0%, transparent 72%),
-          radial-gradient(ellipse 35% 85% at 85% 100%, #fff 0%, transparent 70%),
-          linear-gradient(180deg, rgba(255, 255, 255, 0.15), #f1f5f9 35%, #fff 100%);
-        border-radius: 100% 100% 0 0 / 55% 55% 0 0;
+          radial-gradient(ellipse 28% 120% at 12% 100%, #fff 0%, transparent 68%),
+          radial-gradient(ellipse 34% 130% at 38% 100%, #f8fafc 0%, transparent 70%),
+          radial-gradient(ellipse 36% 125% at 62% 100%, #fff 0%, transparent 70%),
+          radial-gradient(ellipse 30% 115% at 88% 100%, #f1f5f9 0%, transparent 68%),
+          linear-gradient(180deg, rgba(255, 255, 255, 0.05), #eef2f7 28%, #fff 100%);
+        border-radius: 55% 60% 0 0 / 40% 45% 0 0;
         box-shadow:
-          inset 0 12px 18px rgba(255, 255, 255, 0.65),
-          0 -8px 24px rgba(255, 255, 255, 0.2);
-        transition: height 0.7s ease-out;
+          inset 0 14px 22px rgba(255, 255, 255, 0.7),
+          0 -10px 28px rgba(255, 255, 255, 0.18);
+        transition: height 0.35s ease-out;
         z-index: 2;
-      }
-
-      .ny-drift::before {
-        content: "";
-        position: absolute;
-        inset: 8% 8% auto;
-        height: 28%;
-        border-radius: 50%;
-        background: rgba(255, 255, 255, 0.55);
-        filter: blur(2px);
       }
 
       .screen,
@@ -1755,7 +1772,7 @@
     </style>
   </head>
   <body>
-    <p class="version" id="app-version">v1.10.6</p>
+    <p class="version" id="app-version">v1.10.7</p>
     <button type="button" class="music-toggle" id="music-toggle" aria-pressed="true">♪ музыка</button>
     <audio id="bg-music" loop preload="auto" playsinline>
       <source src="assets/audio/ny-bg.m4a" type="audio/mp4" />
@@ -1978,13 +1995,13 @@
     </section>
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.5/peerjs.min.js"></script>
-    <script src="accounts.js?v=1.10.6"></script>
-    <script src="chess.js?v=1.10.6"></script>
-    <script src="network.js?v=1.10.6"></script>
-    <script src="celebrate.js?v=1.10.6"></script>
-    <script src="bot.js?v=1.10.6"></script>
-    <script src="teacher.js?v=1.10.6"></script>
-    <script src="music.js?v=1.10.6"></script>
-    <script src="app.js?v=1.10.6"></script>
+    <script src="accounts.js?v=1.10.7"></script>
+    <script src="chess.js?v=1.10.7"></script>
+    <script src="network.js?v=1.10.7"></script>
+    <script src="celebrate.js?v=1.10.7"></script>
+    <script src="bot.js?v=1.10.7"></script>
+    <script src="teacher.js?v=1.10.7"></script>
+    <script src="music.js?v=1.10.7"></script>
+    <script src="app.js?v=1.10.7"></script>
   </body>
 </html>
