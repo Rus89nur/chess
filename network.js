@@ -434,13 +434,17 @@
       throw new Error(msg);
     }
 
-    function sendMove(move) {
+    function sendMove(move, promotionType) {
       if (!conn || !conn.open) return false;
+      const promo =
+        promotionType ||
+        (typeof move.promotion === "string" ? move.promotion : null) ||
+        (move.promotion ? "q" : null);
       conn.send({
         type: "move",
         from: move.from,
         to: move.to,
-        promotion: move.promotion ? "q" : undefined,
+        promotion: promo || undefined,
         enPassant: Boolean(move.enPassant),
       });
       return true;

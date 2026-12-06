@@ -188,7 +188,10 @@
   const difficultyScreen = document.getElementById("screen-difficulty");
   const boardScreen = document.getElementById("screen-board");
   const boardEl = document.getElementById("board");
+  const promoOverlay = document.getElementById("promo-overlay");
+  const promoChoices = document.getElementById("promo-choices");
   const statusEl = document.getElementById("board-status");
+  const PROMO_TYPES = ["q", "r", "b", "n"];
   const btnPlay = document.getElementById("btn-play");
   const btnBack = document.getElementById("btn-back");
   const btnTeacher = document.getElementById("btn-teacher");
@@ -741,7 +744,13 @@
     syncLevelUI();
   }
 
+  function hidePromotion() {
+    if (promoOverlay) promoOverlay.hidden = true;
+    if (promoChoices) promoChoices.replaceChildren();
+  }
+
   function hideAllScreens() {
+    hidePromotion();
     home.hidden = true;
     modeScreen.hidden = true;
     difficultyScreen.hidden = true;
@@ -1108,11 +1117,11 @@
     setTeacherComment(review);
   }
 
-  function recordMove(move, side, beforePiece) {
+  function recordMove(move, side, beforePiece, promotionType) {
     gameLog.push({
       from: { r: move.from.r, c: move.from.c },
       to: { r: move.to.r, c: move.to.c },
-      promotion: Boolean(move.promotion),
+      promotion: move.promotion ? promotionType || "q" : null,
       enPassant: Boolean(move.enPassant),
       castle: Boolean(move.castle),
       side,
@@ -1120,6 +1129,51 @@
       vsBot: playMode === "bot",
     });
     syncAnalyzeButton();
+  }
+
+  function promotionTypeOf(entry) {
+    if (!entry || !entry.promotion) return undefined;
+    if (typeof entry.promotion === "string") return entry.promotion;
+    return "q";
+  }
+
+  function askPromotion(color) {
+    return new Promise((resolve) => {
+      if (!promoOverlay || !promoChoices) {
+        resolve("q");
+        return;
+      }
+      const style = currentStyle();
+      promoChoices.replaceChildren();
+      PROMO_TYPES.forEach((type) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "promo-btn";
+        btn.dataset.type = type;
+        btn.setAttribute("aria-label", PIECE_NAMES[type] || type);
+        if (style.images && style.images[type]) {
+          btn.classList.add("has-image");
+          const img = document.createElement("img");
+          img.src = style.images[type];
+          img.alt = "";
+          img.draggable = false;
+          if (color === "b") {
+            img.style.filter =
+              "brightness(0.48) saturate(0.85) contrast(1.2)";
+          }
+          btn.appendChild(img);
+        } else {
+          btn.textContent = (style.glyphs && style.glyphs[type]) || type;
+        }
+        btn.addEventListener("click", () => {
+          promoOverlay.hidden = true;
+          promoChoices.replaceChildren();
+          resolve(type);
+        });
+        promoChoices.appendChild(btn);
+      });
+      promoOverlay.hidden = false;
+    });
   }
 
   function showAnalyzeAt(index) {
@@ -1132,7 +1186,7 @@
 
     for (let i = 0; i <= analyzeIndex; i++) {
       const m = gameLog[i];
-      game.move(m.from, m.to, "q");
+      game.move(m.from, m.to, promotionTypeOf(m));
       if (i === analyzeIndex) {
         lastMove = { from: { ...m.from }, to: { ...m.to } };
       }
@@ -1194,7 +1248,7 @@
     lastMove = null;
     for (let i = 0; i < gameLog.length; i++) {
       const m = gameLog[i];
-      game.move(m.from, m.to, "q");
+      game.move(m.from, m.to, promotionTypeOf(m));
       lastMove = { from: { ...m.from }, to: { ...m.to } };
     }
     clearSelection();
@@ -1209,7 +1263,7 @@
     }
   }
 
-  async function performMove(move, side, alternatives) {
+  async function performMove(move, side, alternatives, forcedPromotion) {
     const before = game.getState();
     const piece = before.board[move.from.r][move.from.c];
     const alts = alternatives || collectMoves();
@@ -1222,6 +1276,16 @@
       };
       captured = before.board[captureSquare.r][captureSquare.c];
     }
+
+    let promotionType = forcedPromotion || null;
+    if (move.promotion && !promotionType) {
+      busy = true;
+      clearSelection();
+      renderBoard();
+      promotionType = await askPromotion(piece ? piece.color : side);
+    }
+    if (move.promotion && !promotionType) promotionType = "q";
+
     busy = true;
     clearSelection();
     renderBoard();
@@ -1230,8 +1294,8 @@
     }
     await animatePiece(move.from, move.to, piece);
 
-    const result = game.move(move.from, move.to, "q");
-    if (!result || result === false) {
+    const result = game.move(move.from, move.to, promotionType);
+    if (!result || result === false || result.needsPromotion) {
       busy = false;
       renderBoard();
       return false;
@@ -1239,7 +1303,7 @@
 
     lastMove = { from: { ...move.from }, to: { ...move.to } };
     if (!analyzeMode) {
-      recordMove(move, side, piece);
+      recordMove(move, side, piece, promotionType);
       reviewAndShow(before, move, side, alts);
     }
     renderBoard();
@@ -1250,7 +1314,7 @@
       network &&
       network.isConnected()
     ) {
-      network.sendMove(move);
+      network.sendMove(move, promotionType);
     }
 
     if (result.status === "checkmate") {
@@ -1303,7 +1367,7 @@
       }
 
       const choice = ChessBot.pickMove(game, moves, difficulty);
-      await performMove(choice, "b", moves);
+      await performMove(choice, "b", moves, choice.promotion ? "q" : null);
     }, thinkMs);
   }
 
@@ -1354,6 +1418,7 @@
   function startGame(mode, options) {
     clearBotTimer();
     if (analyzeMode) exitAnalyze();
+    hidePromotion();
     playMode = mode;
     vsBot = mode === "bot";
     myColor = options && options.myColor ? options.myColor : null;
@@ -1375,16 +1440,22 @@
 
   async function onNetworkMove(data) {
     if (!game || playMode !== "network") return;
+    const promo =
+      typeof data.promotion === "string" && data.promotion
+        ? data.promotion
+        : data.promotion
+          ? "q"
+          : null;
     const move = {
       from: data.from,
       to: data.to,
-      promotion: Boolean(data.promotion),
+      promotion: Boolean(promo),
       enPassant: Boolean(data.enPassant),
     };
     applyingNetworkMove = true;
     try {
       const alternatives = collectMoves();
-      await performMove(move, game.getState().turn, alternatives);
+      await performMove(move, game.getState().turn, alternatives, promo);
     } finally {
       applyingNetworkMove = false;
     }

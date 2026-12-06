@@ -1278,6 +1278,72 @@
         line-height: 1.45;
       }
 
+      .promo-overlay {
+        position: absolute;
+        inset: 0;
+        z-index: 30;
+        display: grid;
+        place-items: center;
+        padding: 0.75rem;
+        background: rgba(2, 8, 23, 0.72);
+        border-radius: 12px;
+      }
+
+      .promo-overlay[hidden] {
+        display: none !important;
+      }
+
+      .promo-card {
+        width: min(100%, 18rem);
+        padding: 0.9rem;
+        border-radius: 14px;
+        background: color-mix(in srgb, var(--panel) 96%, transparent);
+        border: 1px solid color-mix(in srgb, white 14%, transparent);
+        box-shadow: 0 16px 36px rgba(0, 0, 0, 0.45);
+      }
+
+      .promo-title {
+        margin: 0 0 0.7rem;
+        text-align: center;
+        font-size: 0.95rem;
+        font-weight: 700;
+        color: #e2e8f0;
+      }
+
+      .promo-choices {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 0.45rem;
+      }
+
+      .promo-btn {
+        appearance: none;
+        border: 1px solid color-mix(in srgb, white 14%, transparent);
+        border-radius: 12px;
+        background: color-mix(in srgb, white 7%, transparent);
+        color: #f8fafc;
+        min-height: 3.4rem;
+        font: inherit;
+        font-size: clamp(1.45rem, 5vw, 2rem);
+        line-height: 1;
+        cursor: pointer;
+        display: grid;
+        place-items: center;
+      }
+
+      .promo-btn:hover,
+      .promo-btn:focus-visible {
+        background: color-mix(in srgb, white 14%, transparent);
+        outline: none;
+      }
+
+      .promo-btn.has-image img {
+        width: 78%;
+        height: 78%;
+        object-fit: contain;
+        pointer-events: none;
+      }
+
       .win-overlay {
         position: fixed;
         inset: 0;
@@ -1342,7 +1408,7 @@
     </style>
   </head>
   <body>
-    <p class="version" id="app-version">v1.9.3</p>
+    <p class="version" id="app-version">v1.9.4</p>
     
     <button type="button" class="account-btn" id="account-btn">аккаунт</button>
     <div class="account-modal" id="account-modal" hidden>
@@ -1506,6 +1572,12 @@
       </div>
       <div class="board-wrap">
         <div class="board" id="board" role="grid" aria-label="Доска 8 на 8"></div>
+        <div class="promo-overlay" id="promo-overlay" hidden>
+          <div class="promo-card" role="dialog" aria-labelledby="promo-title">
+            <p class="promo-title" id="promo-title">Во что превратить пешку?</p>
+            <div class="promo-choices" id="promo-choices"></div>
+          </div>
+        </div>
       </div>
       <aside class="teacher-panel" id="teacher-panel" hidden>
         <p class="teacher-label">Учитель</p>
@@ -1517,12 +1589,12 @@
     </section>
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.5/peerjs.min.js"></script>
-    <script src="accounts.js?v=1.9.3"></script>
-    <script src="chess.js?v=1.9.3"></script>
-    <script src="network.js?v=1.9.3"></script>
-    <script src="celebrate.js?v=1.9.3"></script>
-    <script src="bot.js?v=1.9.3"></script>
-    <script src="teacher.js?v=1.9.3"></script>
-    <script src="app.js?v=1.9.3"></script>
+    <script src="accounts.js?v=1.9.4"></script>
+    <script src="chess.js?v=1.9.4"></script>
+    <script src="network.js?v=1.9.4"></script>
+    <script src="celebrate.js?v=1.9.4"></script>
+    <script src="bot.js?v=1.9.4"></script>
+    <script src="teacher.js?v=1.9.4"></script>
+    <script src="app.js?v=1.9.4"></script>
   </body>
 </html>

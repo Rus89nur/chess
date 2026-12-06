@@ -535,14 +535,20 @@
           }
         }
       }
+      const promoType =
+        typeof entry.promotion === "string" && entry.promotion
+          ? entry.promotion
+          : entry.promotion
+            ? "q"
+            : undefined;
       const move = {
         from: entry.from,
         to: entry.to,
-        promotion: entry.promotion,
+        promotion: Boolean(promoType),
         enPassant: entry.enPassant,
         castle: entry.castle,
       };
-      const result = game.move(move.from, move.to, "q");
+      const result = game.move(move.from, move.to, promoType);
       if (!result || result === false) {
         reviews.push({
           index: i,
