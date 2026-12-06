@@ -21,6 +21,43 @@
     { id: "boss_frost", title: "Морозный чемпион", desc: "Победи Деда Мороза" },
     { id: "combo3", title: "Комбо x3", desc: "Возьми 3 фигуры подряд" },
     { id: "streak3", title: "В ударе", desc: "Выиграй 3 партии подряд" },
+    { id: "level5", title: "Ученик", desc: "Достигни 5 уровня" },
+    { id: "level10", title: "Мастер ёлки", desc: "Достигни 10 уровня" },
+    { id: "campaign", title: "Сказка пройдена", desc: "Пройди всю кампанию" },
+    { id: "arcade50", title: "Аркадный герой", desc: "Набери 50 очков в аркаде" },
+    { id: "wheel", title: "Счастливчик", desc: "Крутани колесо удачи" },
+  ];
+
+  const XP_KEY = "chess-xp";
+  const CAMPAIGN_KEY = "chess-campaign";
+  const WHEEL_KEY = "chess-wheel-day";
+  const PET_KEY = "chess-pet";
+  const ARCADE_KEY = "chess-arcade-best";
+
+  const CAMPAIGN = [
+    { id: "c1", title: "Первый снег", blurb: "Бот ур. 1 — разминка", type: "bot", level: 1, xp: 35 },
+    { id: "c2", title: "Урок мата", blurb: "Реши мат в 1 ход", type: "mate", xp: 45 },
+    { id: "c3", title: "Снеговик", blurb: "Победи босса-снеговика", type: "boss", bossId: "snowman", xp: 70 },
+    { id: "c4", title: "Вилка", blurb: "Найди вилку в пазле", type: "fork", xp: 50 },
+    { id: "c5", title: "Щелкунчик", blurb: "Строгий босс ур. 4", type: "boss", bossId: "nutcracker", xp: 90 },
+    { id: "c6", title: "Шторм", blurb: "Бот ур. 5 без подсказок духа", type: "bot", level: 5, xp: 80 },
+    { id: "c7", title: "Дед Мороз", blurb: "Финальный босс сказки", type: "boss", bossId: "frost", xp: 120 },
+    { id: "c8", title: "Эпилог", blurb: "Победа над ботом ур. 6", type: "bot", level: 6, xp: 100 },
+  ];
+
+  const WHEEL_PRIZES = [
+    { id: "xp30", label: "+30 XP", kind: "xp", amount: 30 },
+    { id: "xp60", label: "+60 XP", kind: "xp", amount: 60 },
+    { id: "xp100", label: "+100 XP", kind: "xp", amount: 100 },
+    { id: "treat", label: "Лакомство питомцу", kind: "treat", amount: 1 },
+    { id: "powers", label: "Все суперсилы заново", kind: "powers", amount: 1 },
+    { id: "xp40", label: "+40 XP", kind: "xp", amount: 40 },
+  ];
+
+  const PETS = [
+    { id: "fox", emoji: "🦊", title: "Снежный лис" },
+    { id: "owl", emoji: "🦉", title: "Мудрая сова" },
+    { id: "dragon", emoji: "🐲", title: "Ёлочный дракончик" },
   ];
 
   const BOSSES = [
@@ -288,41 +325,224 @@
     return data;
   }
 
-  function getDailyQuest() {
-    const seed = daySeed();
-    const kinds = [
-      { id: "win_any", title: "Победи в любой партии", target: 1 },
-      { id: "boss", title: "Победи любого босса", target: 1 },
-      { id: "mate", title: "Реши «мат в 1»", target: 1 },
-      { id: "combo", title: "Сделай комбо взятий x2", target: 1 },
+  function questCatalog() {
+    return [
+      { id: "win_any", title: "Победи в партии", target: 1, event: "win" },
+      { id: "win2", title: "Выиграй 2 партии", target: 2, event: "win" },
+      { id: "boss", title: "Победи босса", target: 1, event: "boss" },
+      { id: "mate", title: "Реши «мат в 1»", target: 1, event: "mate" },
+      { id: "combo", title: "Комбо взятий x2", target: 1, event: "combo" },
+      { id: "arcade", title: "Сыграй в аркаду", target: 1, event: "arcade" },
+      { id: "campaign", title: "Пройди этап кампании", target: 1, event: "campaign" },
     ];
-    const kind = kinds[seed % kinds.length];
-    const stored = loadJson(QUEST_KEY, {});
-    const progress =
-      stored.seed === seed && stored.id === kind.id ? stored.progress || 0 : 0;
-    const done =
-      stored.seed === seed && stored.id === kind.id ? Boolean(stored.done) : false;
-    return { ...kind, seed, progress, done, target: kind.target };
+  }
+
+  function getDailyQuests() {
+    const seed = daySeed();
+    const catalog = questCatalog();
+    const picks = [];
+    for (let i = 0; i < 3; i++) {
+      picks.push(catalog[(seed + i * 3) % catalog.length]);
+    }
+    const stored = loadJson(QUEST_KEY, { seed: 0, items: {} });
+    const items = stored.seed === seed ? stored.items || {} : {};
+    return picks.map((q) => {
+      const st = items[q.id] || { progress: 0, done: false };
+      return {
+        ...q,
+        seed,
+        progress: st.progress || 0,
+        done: Boolean(st.done),
+      };
+    });
+  }
+
+  function getDailyQuest() {
+    return getDailyQuests()[0];
   }
 
   function progressDailyQuest(eventId) {
-    const q = getDailyQuest();
-    if (q.done) return q;
-    const match =
-      (q.id === "win_any" && eventId === "win") ||
-      (q.id === "boss" && eventId === "boss") ||
-      (q.id === "mate" && eventId === "mate") ||
-      (q.id === "combo" && eventId === "combo");
-    if (!match) return q;
-    const progress = Math.min(q.target, q.progress + 1);
-    const done = progress >= q.target;
-    saveJson(QUEST_KEY, {
-      seed: q.seed,
-      id: q.id,
-      progress,
-      done,
+    const seed = daySeed();
+    const list = getDailyQuests();
+    const stored = loadJson(QUEST_KEY, { seed: 0, items: {} });
+    const items = stored.seed === seed ? { ...(stored.items || {}) } : {};
+    let changed = null;
+    list.forEach((q) => {
+      if (q.event !== eventId || q.done) return;
+      const prev = (items[q.id] && items[q.id].progress) || 0;
+      const progress = Math.min(q.target, prev + 1);
+      const done = progress >= q.target;
+      items[q.id] = { progress, done };
+      changed = { ...q, progress, done };
     });
-    return { ...q, progress, done };
+    saveJson(QUEST_KEY, { seed, items });
+    return changed;
+  }
+
+  function xpToLevel(xp) {
+    let level = 1;
+    let need = 80;
+    let left = Math.max(0, xp || 0);
+    while (left >= need && level < 99) {
+      left -= need;
+      level += 1;
+      need = 70 + level * 25;
+    }
+    return { level, into: left, need, xp: xp || 0 };
+  }
+
+  function getProgress() {
+    const raw = loadJson(XP_KEY, { xp: 0 });
+    return xpToLevel(raw.xp || 0);
+  }
+
+  function addXp(amount) {
+    const raw = loadJson(XP_KEY, { xp: 0 });
+    const before = xpToLevel(raw.xp || 0);
+    raw.xp = (raw.xp || 0) + Math.max(0, amount || 0);
+    saveJson(XP_KEY, raw);
+    const after = xpToLevel(raw.xp);
+    return {
+      ...after,
+      gained: amount || 0,
+      leveled: after.level > before.level,
+      fromLevel: before.level,
+    };
+  }
+
+  function getCampaignState() {
+    return loadJson(CAMPAIGN_KEY, { cleared: {} });
+  }
+
+  function listCampaign() {
+    const st = getCampaignState();
+    return CAMPAIGN.map((stage, index) => {
+      const cleared = Boolean(st.cleared[stage.id]);
+      const prevOk = index === 0 || Boolean(st.cleared[CAMPAIGN[index - 1].id]);
+      return { ...stage, cleared, locked: !prevOk && !cleared };
+    });
+  }
+
+  function clearCampaignStage(id) {
+    const st = getCampaignState();
+    st.cleared[id] = true;
+    saveJson(CAMPAIGN_KEY, st);
+    const allDone = CAMPAIGN.every((s) => st.cleared[s.id]);
+    return { id, allDone, stages: listCampaign() };
+  }
+
+  function canSpinWheel() {
+    const st = loadJson(WHEEL_KEY, { day: 0 });
+    return st.day !== daySeed();
+  }
+
+  function spinWheel() {
+    if (!canSpinWheel()) return null;
+    const prize = WHEEL_PRIZES[Math.floor(Math.random() * WHEEL_PRIZES.length)];
+    saveJson(WHEEL_KEY, { day: daySeed(), prize: prize.id });
+    let xpResult = null;
+    if (prize.kind === "xp") xpResult = addXp(prize.amount);
+    if (prize.kind === "treat") feedPet(1);
+    return { prize, xpResult };
+  }
+
+  function getPet() {
+    const raw = loadJson(PET_KEY, {
+      id: "fox",
+      name: "Снежок",
+      happiness: 40,
+      treats: 0,
+    });
+    const meta = PETS.find((p) => p.id === raw.id) || PETS[0];
+    const mood =
+      raw.happiness >= 80
+        ? "в восторге"
+        : raw.happiness >= 50
+          ? "доволен"
+          : raw.happiness >= 25
+            ? "скучает"
+            : "голоден";
+    return { ...raw, emoji: meta.emoji, title: meta.title, mood };
+  }
+
+  function feedPet(n) {
+    const pet = getPet();
+    pet.treats = (pet.treats || 0) + (n || 0);
+    pet.happiness = Math.min(100, (pet.happiness || 0) + 12 * (n || 0));
+    saveJson(PET_KEY, {
+      id: pet.id,
+      name: pet.name,
+      happiness: pet.happiness,
+      treats: pet.treats,
+    });
+    return getPet();
+  }
+
+  function patPet() {
+    const pet = getPet();
+    if ((pet.treats || 0) > 0) {
+      pet.treats -= 1;
+      pet.happiness = Math.min(100, (pet.happiness || 0) + 20);
+    } else {
+      pet.happiness = Math.min(100, (pet.happiness || 0) + 5);
+    }
+    saveJson(PET_KEY, {
+      id: pet.id,
+      name: pet.name,
+      happiness: pet.happiness,
+      treats: pet.treats || 0,
+    });
+    return getPet();
+  }
+
+  function petCheer(won) {
+    const pet = getPet();
+    pet.happiness = Math.max(
+      0,
+      Math.min(100, (pet.happiness || 0) + (won ? 8 : -6))
+    );
+    saveJson(PET_KEY, {
+      id: pet.id,
+      name: pet.name,
+      happiness: pet.happiness,
+      treats: pet.treats || 0,
+    });
+    return getPet();
+  }
+
+  function setPetName(name) {
+    const pet = getPet();
+    pet.name = String(name || pet.name).slice(0, 16);
+    saveJson(PET_KEY, {
+      id: pet.id,
+      name: pet.name,
+      happiness: pet.happiness,
+      treats: pet.treats || 0,
+    });
+    return getPet();
+  }
+
+  function cyclePet() {
+    const pet = getPet();
+    const idx = PETS.findIndex((p) => p.id === pet.id);
+    const next = PETS[(idx + 1) % PETS.length];
+    saveJson(PET_KEY, {
+      id: next.id,
+      name: pet.name,
+      happiness: pet.happiness,
+      treats: pet.treats || 0,
+    });
+    return getPet();
+  }
+
+  function getArcadeBest() {
+    return loadJson(ARCADE_KEY, { best: 0 }).best || 0;
+  }
+
+  function setArcadeBest(score) {
+    const best = Math.max(getArcadeBest(), score || 0);
+    saveJson(ARCADE_KEY, { best });
+    return best;
   }
 
   function getBoss(id) {
@@ -482,6 +702,9 @@
     SEASONS,
     BOSSES,
     POWERUPS,
+    CAMPAIGN,
+    WHEEL_PRIZES,
+    PETS,
     unlockAchievement,
     listAchievements,
     getRating,
@@ -503,8 +726,23 @@
     getStreak,
     bumpStreak,
     getDailyQuest,
+    getDailyQuests,
     progressDailyQuest,
     getBoss,
     shareText,
+    getProgress,
+    addXp,
+    listCampaign,
+    clearCampaignStage,
+    canSpinWheel,
+    spinWheel,
+    getPet,
+    feedPet,
+    patPet,
+    petCheer,
+    setPetName,
+    cyclePet,
+    getArcadeBest,
+    setArcadeBest,
   };
 })(typeof window !== "undefined" ? window : globalThis);

@@ -75,7 +75,10 @@
         body.lobby-home #screen-mode,
         body.lobby-home #screen-network,
         body.lobby-home #screen-difficulty,
-        body.lobby-home #screen-bosses {
+        body.lobby-home #screen-bosses,
+        body.lobby-home #screen-campaign,
+        body.lobby-home #screen-arcade,
+        body.lobby-home #screen-wheel {
           margin-left: min(28vw, 260px);
         }
       }
@@ -804,7 +807,10 @@
       #screen-mode,
       #screen-network,
       #screen-difficulty,
-      #screen-bosses {
+      #screen-bosses,
+      #screen-campaign,
+      #screen-arcade,
+      #screen-wheel {
         background:
           linear-gradient(180deg, #ffffff 0%, #fff7ed 55%, #ffe4e6 100%);
         border: 1px solid color-mix(in srgb, #fca5a5 55%, white 30%);
@@ -1503,6 +1509,195 @@
         flex-wrap: wrap;
         gap: 0.5rem;
         justify-content: center;
+      }
+
+      .xp-card {
+        width: min(100%, 320px);
+        margin: 0 auto 0.75rem;
+        padding: 0.65rem 0.8rem;
+        border-radius: 14px;
+        background: color-mix(in srgb, #312e81 22%, white 78%);
+        border: 1px solid color-mix(in srgb, #818cf8 45%, white);
+        text-align: left;
+      }
+
+      .xp-top {
+        display: flex;
+        justify-content: space-between;
+        gap: 0.5rem;
+        font-size: 0.82rem;
+        font-weight: 700;
+        color: #312e81;
+        margin-bottom: 0.35rem;
+      }
+
+      .xp-bar {
+        height: 10px;
+        border-radius: 999px;
+        background: color-mix(in srgb, #c7d2fe 70%, white);
+        overflow: hidden;
+      }
+
+      .xp-fill {
+        height: 100%;
+        width: 0%;
+        border-radius: inherit;
+        background: linear-gradient(90deg, #6366f1, #f59e0b);
+        transition: width 0.35s ease;
+      }
+
+      .pet-card {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        gap: 0.35rem 0.65rem;
+        align-items: center;
+        width: min(100%, 320px);
+        margin: 0 auto 0.75rem;
+        padding: 0.65rem 0.8rem;
+        border-radius: 14px;
+        background: #fff;
+        border: 1px solid color-mix(in srgb, #fca5a5 40%, white);
+        text-align: left;
+        cursor: pointer;
+      }
+
+      .pet-emoji {
+        font-size: 2rem;
+        line-height: 1;
+      }
+
+      .pet-card strong {
+        display: block;
+        color: #3f3f46;
+      }
+
+      .pet-card span {
+        color: #71717a;
+        font-size: 0.78rem;
+      }
+
+      .home-actions {
+        display: grid;
+        gap: 0.45rem;
+        width: min(100%, 320px);
+        margin: 0.6rem auto 0;
+      }
+
+      .campaign-list,
+      .wheel-prizes {
+        display: grid;
+        gap: 0.55rem;
+        width: min(100%, 420px);
+        margin: 0 auto;
+      }
+
+      .campaign-item {
+        appearance: none;
+        text-align: left;
+        border-radius: 14px;
+        border: 1px solid color-mix(in srgb, #fda4af 50%, white);
+        background: #fff;
+        color: #3f3f46;
+        padding: 0.75rem 0.85rem;
+        font: inherit;
+        cursor: pointer;
+      }
+
+      .campaign-item:disabled {
+        opacity: 0.45;
+        cursor: default;
+      }
+
+      .campaign-item.is-done {
+        border-color: #86efac;
+        background: #f0fdf4;
+      }
+
+      .campaign-item small {
+        display: block;
+        margin-top: 0.2rem;
+        color: #71717a;
+      }
+
+      .arcade-hud {
+        display: flex;
+        justify-content: center;
+        gap: 0.75rem;
+        flex-wrap: wrap;
+        width: 100%;
+      }
+
+      .arcade-hud[hidden] {
+        display: none !important;
+      }
+
+      .arcade-stat {
+        min-width: 5rem;
+        padding: 0.35rem 0.65rem;
+        border-radius: 10px;
+        background: color-mix(in srgb, var(--panel) 90%, transparent);
+        border: 1px solid color-mix(in srgb, white 12%, transparent);
+        color: #fde68a;
+        font-weight: 800;
+        text-align: center;
+      }
+
+      .xp-toast {
+        position: fixed;
+        right: 16px;
+        bottom: 88px;
+        z-index: 55;
+        padding: 0.55rem 0.8rem;
+        border-radius: 12px;
+        background: #312e81;
+        color: #e0e7ff;
+        font-weight: 700;
+        font-size: 0.85rem;
+        box-shadow: 0 10px 24px rgba(0, 0, 0, 0.3);
+        animation: emoji-pop 1.4s ease-out forwards;
+      }
+
+      .wheel-stage {
+        width: min(100%, 280px);
+        margin: 0.5rem auto 1rem;
+        aspect-ratio: 1;
+        border-radius: 50%;
+        border: 8px solid #fbbf24;
+        background:
+          conic-gradient(
+            #ef4444 0 60deg,
+            #f59e0b 60deg 120deg,
+            #22c55e 120deg 180deg,
+            #3b82f6 180deg 240deg,
+            #a855f7 240deg 300deg,
+            #ec4899 300deg 360deg
+          );
+        box-shadow: 0 12px 30px rgba(0, 0, 0, 0.25);
+        transition: transform 2.4s cubic-bezier(0.12, 0.75, 0.12, 1);
+        position: relative;
+      }
+
+      .wheel-stage::after {
+        content: "▼";
+        position: absolute;
+        top: -18px;
+        left: 50%;
+        transform: translateX(-50%);
+        color: #111827;
+        font-size: 1.2rem;
+      }
+
+      .quests-list {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        display: grid;
+        gap: 0.3rem;
+      }
+
+      .quests-list li {
+        font-size: 0.78rem;
+        color: #cbd5e1;
       }
 
       .move-log {
@@ -2221,7 +2416,7 @@
     </style>
   </head>
   <body>
-    <p class="version" id="app-version">v1.14.0</p>
+    <p class="version" id="app-version">v1.15.0</p>
     <div class="music-dock">
       <button type="button" class="music-toggle" id="music-toggle" aria-pressed="true">♪ музыка</button>
       <label class="sr-only" for="music-track">Трек</label>
@@ -2248,8 +2443,11 @@
       <button type="button" class="btn btn-tool" id="btn-fork-puzzle" style="width:100%;margin-bottom:0.35rem">Пазл: вилка</button>
       <button type="button" class="btn btn-tool" id="btn-mate-puzzle" style="width:100%;margin-bottom:0.35rem">Пазл: мат в 1</button>
       <button type="button" class="btn btn-tool" id="btn-boss-open" style="width:100%">⚔ Босс-арена</button>
-      <h3>Квест дня</h3>
-      <p id="quest-panel-text" style="margin:0;font-size:0.78rem;color:#cbd5e1"></p>
+      <h3>Квесты дня</h3>
+      <ul class="quests-list" id="quest-panel-list"></ul>
+      <h3>Питомец</h3>
+      <button type="button" class="btn btn-tool" id="btn-pet-feed" style="width:100%;margin-bottom:0.35rem">Покормить</button>
+      <button type="button" class="btn btn-tool" id="btn-pet-cycle" style="width:100%">Сменить зверюшку</button>
     </aside>
     <audio id="bg-music" loop preload="auto" playsinline>
       <source src="assets/audio/jingle-bells.m4a" type="audio/mp4" />
@@ -2369,14 +2567,35 @@
         <div class="ny-card-drift" id="ny-card-drift"></div>
       </div>
       <p class="streak-pill" id="streak-pill" hidden>🔥 Серия: 0</p>
+      <div class="xp-card" id="xp-card" aria-label="Опыт">
+        <div class="xp-top">
+          <span id="xp-level-label">Ур. 1</span>
+          <span id="xp-numbers">0 / 80</span>
+        </div>
+        <div class="xp-bar"><div class="xp-fill" id="xp-fill"></div></div>
+      </div>
+      <button type="button" class="pet-card" id="pet-card" aria-label="Питомец">
+        <span class="pet-emoji" id="pet-emoji">🦊</span>
+        <div>
+          <strong id="pet-name">Снежок</strong>
+          <span id="pet-mood">настроение: доволен</span>
+        </div>
+      </button>
       <div class="quest-card" id="home-quest" hidden></div>
       <p class="ny-lead">Праздничное лобби: сыграй партию под снег и гирлянду.</p>
       <button type="button" class="btn btn-play-hero" id="btn-play">Играть</button>
+      <div class="home-actions">
+        <button type="button" class="btn btn-tool" id="btn-home-wheel">🎡 Колесо удачи</button>
+        <button type="button" class="btn btn-tool" id="btn-home-campaign">📖 Кампания</button>
+        <button type="button" class="btn btn-tool" id="btn-home-arcade">⚡ Аркада 60 сек</button>
+      </div>
     </section>
 
     <section id="screen-mode" class="screen" hidden aria-label="Режим игры">
       <div class="mode-actions">
         <button type="button" class="btn btn-mode-lg boss" id="btn-mode-boss">⚔ Босс-арена</button>
+        <button type="button" class="btn btn-mode-lg" id="btn-mode-campaign">📖 Кампания</button>
+        <button type="button" class="btn btn-mode-lg" id="btn-mode-arcade">⚡ Аркада</button>
         <button type="button" class="btn btn-mode-lg bot" id="btn-mode-bot">Играть с ботом</button>
         <button type="button" class="btn btn-mode-lg net" id="btn-mode-network">Играть по сети</button>
         <button type="button" class="btn btn-mode-lg" id="btn-mode-hotseat">Играть на одном экране</button>
@@ -2392,6 +2611,29 @@
       <p style="margin:0 0 0.85rem;color:#cbd5e1;max-width:36ch">Выбери противника. У каждого свой характер, сила и фразы. Победа открывает достижение!</p>
       <div class="boss-grid" id="boss-grid"></div>
       <button type="button" class="btn btn-tool btn-back-small" id="btn-boss-back" style="margin-top:0.85rem">Назад</button>
+    </section>
+
+    <section id="screen-campaign" class="screen" hidden aria-label="Кампания">
+      <h1 style="margin:0 0 0.4rem;font-size:clamp(1.4rem,4vw,1.8rem)">Кампания</h1>
+      <p style="margin:0 0 0.85rem;max-width:36ch">Сказка из 8 этапов. Открывай дальше и копи XP.</p>
+      <div class="campaign-list" id="campaign-list"></div>
+      <button type="button" class="btn btn-tool btn-back-small" id="btn-campaign-back" style="margin-top:0.85rem">Назад</button>
+    </section>
+
+    <section id="screen-arcade" class="screen" hidden aria-label="Аркада">
+      <h1 style="margin:0 0 0.4rem;font-size:clamp(1.4rem,4vw,1.8rem)">Аркада</h1>
+      <p style="margin:0 0 0.5rem;max-width:36ch">60 секунд: решай «мат в 1» одно за другим. Рекорд: <strong id="arcade-best">0</strong></p>
+      <button type="button" class="btn btn-play-hero" id="btn-arcade-start">Старт!</button>
+      <button type="button" class="btn btn-tool btn-back-small" id="btn-arcade-back" style="margin-top:0.85rem">Назад</button>
+    </section>
+
+    <section id="screen-wheel" class="screen" hidden aria-label="Колесо удачи">
+      <h1 style="margin:0 0 0.4rem;font-size:clamp(1.4rem,4vw,1.8rem)">Колесо удачи</h1>
+      <p id="wheel-hint" style="margin:0 0 0.5rem">Бесплатно 1 раз в день</p>
+      <div class="wheel-stage" id="wheel-stage" aria-hidden="true"></div>
+      <button type="button" class="btn btn-play-hero" id="btn-wheel-spin">Крутить!</button>
+      <p id="wheel-result" style="margin:0.75rem 0 0;min-height:1.4em;font-weight:700"></p>
+      <button type="button" class="btn btn-tool btn-back-small" id="btn-wheel-back" style="margin-top:0.85rem">Назад</button>
     </section>
 
     
@@ -2469,6 +2711,10 @@
         <div class="clock" id="clock-w" aria-label="Часы белых">5:00</div>
         <div class="clock" id="clock-b" aria-label="Часы чёрных">5:00</div>
       </div>
+      <div class="arcade-hud" id="arcade-hud" hidden>
+        <div class="arcade-stat" id="arcade-time">60</div>
+        <div class="arcade-stat" id="arcade-score">0</div>
+      </div>
       <div class="power-bar" id="power-bar" hidden aria-label="Суперсилы">
         <button type="button" class="power-btn" data-power="freeze" id="power-freeze">❄️ Заморозка</button>
         <button type="button" class="power-btn" data-power="golden" id="power-golden">✨ Золотой ход</button>
@@ -2521,15 +2767,15 @@
     </section>
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.5/peerjs.min.js"></script>
-    <script src="accounts.js?v=1.14.0"></script>
-    <script src="chess.js?v=1.14.0"></script>
-    <script src="network.js?v=1.14.0"></script>
-    <script src="celebrate.js?v=1.14.0"></script>
-    <script src="bot.js?v=1.14.0"></script>
-    <script src="teacher.js?v=1.14.0"></script>
-    <script src="music.js?v=1.14.0"></script>
-    <script src="sfx.js?v=1.14.0"></script>
-    <script src="extras.js?v=1.14.0"></script>
-    <script src="app.js?v=1.14.0"></script>
+    <script src="accounts.js?v=1.15.0"></script>
+    <script src="chess.js?v=1.15.0"></script>
+    <script src="network.js?v=1.15.0"></script>
+    <script src="celebrate.js?v=1.15.0"></script>
+    <script src="bot.js?v=1.15.0"></script>
+    <script src="teacher.js?v=1.15.0"></script>
+    <script src="music.js?v=1.15.0"></script>
+    <script src="sfx.js?v=1.15.0"></script>
+    <script src="extras.js?v=1.15.0"></script>
+    <script src="app.js?v=1.15.0"></script>
   </body>
 </html>
