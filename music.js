@@ -13,7 +13,7 @@
     },
     {
       id: "its-time",
-      title: "It's Tiiiime",
+      title: "It's Tiiiime (Dance)",
       src: "assets/audio/its-time.m4a",
     },
   ];
