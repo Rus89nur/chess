@@ -1462,6 +1462,9 @@
       btnNetJoin.disabled = false;
     }
   });
+  netCodeInput.addEventListener("input", () => {
+    netCodeInput.value = netCodeInput.value.replace(/\D/g, "").slice(0, 6);
+  });
   netCodeInput.addEventListener("keydown", (event) => {
     if (event.key === "Enter") btnNetJoin.click();
   });

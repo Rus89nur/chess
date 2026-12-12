@@ -35,29 +35,21 @@
   };
 
   function randomCode() {
-    const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     let out = "";
     for (let i = 0; i < 6; i++) {
-      out += alphabet[Math.floor(Math.random() * alphabet.length)];
+      out += String(Math.floor(Math.random() * 10));
     }
     return out;
   }
 
   function roomIdFromCode(code) {
-    return (
-      PREFIX +
-      String(code || "")
-        .trim()
-        .toUpperCase()
-        .replace(/[^A-Z0-9]/g, "")
-    );
+    return PREFIX + normalizeCode(code);
   }
 
   function normalizeCode(code) {
     return String(code || "")
       .trim()
-      .toUpperCase()
-      .replace(/[^A-Z0-9]/g, "");
+      .replace(/\D/g, "");
   }
 
   function peerErrorMessage(err, fallback) {
