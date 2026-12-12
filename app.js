@@ -181,6 +181,11 @@
   const LEVEL_KEY = "chess-bot-level";
   const STYLE_KEY = "chess-piece-style";
   const STYLE_PANEL_KEY = "chess-style-panel-open";
+  const THEME_KEY = "chess-bg-theme";
+  const THEMES = {
+    classic: { id: "classic", title: "Обычная" },
+    newyear: { id: "newyear", title: "Новый год" },
+  };
 
   const home = document.getElementById("screen-home");
   const modeScreen = document.getElementById("screen-mode");
@@ -228,6 +233,9 @@
   const styleToggle = document.getElementById("style-toggle");
   const stylePreview = document.getElementById("style-preview");
   const styleLegend = document.getElementById("style-legend");
+  const styleTabMusic = document.getElementById("style-tab-music");
+  const themeOptions = document.getElementById("theme-options");
+  const musicPaneToggle = document.getElementById("music-pane-toggle");
   const accountBtn = document.getElementById("account-btn");
   const accountModal = document.getElementById("account-modal");
   const accountNote = document.getElementById("account-note");
@@ -267,6 +275,10 @@
   let mateEffect = null;
   let pieceStyle = "classic";
   let previewStyle = null;
+  let bgTheme = "classic";
+  let nySnowStarted = false;
+  let styleTab = "pieces";
+  let musicPlayer = null;
   let gameLog = [];
   let analyzeMode = false;
   let analyzeReviews = [];
@@ -643,6 +655,164 @@
     if (raw && STYLES[raw]) pieceStyle = raw;
   }
 
+  function startNySnow() {
+    const layer = document.getElementById("ny-snow");
+    const drift = document.getElementById("ny-drift");
+    const scene = document.querySelector(".ny-scene");
+    if (!layer || nySnowStarted) return;
+    nySnowStarted = true;
+    layer.dataset.ready = "1";
+
+    const cols = 48;
+    const heights = new Array(cols).fill(56);
+    let settledCount = 0;
+    const settledMax = 420;
+
+    function syncDrift() {
+      const maxH = Math.max.apply(null, heights);
+      const avg =
+        heights.reduce((sum, h) => sum + h, 0) / Math.max(1, heights.length);
+      const driftH = Math.round(maxH * 0.72 + avg * 0.28);
+      if (drift) drift.style.setProperty("--drift-h", driftH + "px");
+      if (scene) scene.style.setProperty("--drift-h", driftH + "px");
+      document.documentElement.style.setProperty("--drift-h", driftH + "px");
+    }
+
+    function landYForX(x) {
+      const w = window.innerWidth || 1;
+      const idx = Math.max(0, Math.min(cols - 1, Math.floor((x / w) * cols)));
+      return window.innerHeight - heights[idx] + 4;
+    }
+
+    function settleFlake(x, size) {
+      if (settledCount >= settledMax) return;
+      const w = window.innerWidth || 1;
+      const idx = Math.max(0, Math.min(cols - 1, Math.floor((x / w) * cols)));
+      heights[idx] = Math.min(
+        Math.round(window.innerHeight * 0.34),
+        heights[idx] + 1.2 + size * 0.35
+      );
+      if (idx > 0) heights[idx - 1] = Math.min(heights[idx - 1] + 0.45, heights[idx]);
+      if (idx < cols - 1) {
+        heights[idx + 1] = Math.min(heights[idx + 1] + 0.45, heights[idx]);
+      }
+
+      const settled = document.createElement("span");
+      settled.className = "ny-flake is-settled";
+      settled.textContent = Math.random() > 0.55 ? "•" : "❄";
+      settled.style.fontSize = 0.35 + size * 0.55 + "rem";
+      settled.style.opacity = String(0.75 + Math.random() * 0.25);
+      const y = window.innerHeight - heights[idx] + 2 + Math.random() * 8;
+      settled.style.transform =
+        "translate(" + x + "px, " + y + "px) rotate(" + (Math.random() * 50 - 25) + "deg)";
+      layer.appendChild(settled);
+      settledCount += 1;
+      syncDrift();
+    }
+
+    function spawnFlake() {
+      if (bgTheme !== "newyear") return;
+      const size = 0.45 + Math.random() * 0.9;
+      const x = Math.random() * window.innerWidth;
+      const startY = -20 - Math.random() * 40;
+      const driftX = (Math.random() - 0.5) * 70;
+      const duration = 4200 + Math.random() * 5200;
+      const flake = document.createElement("span");
+      flake.className = "ny-flake";
+      flake.textContent = Math.random() > 0.65 ? "❄" : "•";
+      flake.style.fontSize = size + "rem";
+      flake.style.opacity = String(0.7 + Math.random() * 0.3);
+      flake.style.transform = "translate(" + x + "px, " + startY + "px)";
+      layer.appendChild(flake);
+
+      const started = performance.now();
+      function frame(now) {
+        const t = Math.min(1, (now - started) / duration);
+        const ease = t * t * (3 - 2 * t);
+        const y = startY + (landYForX(x + driftX * ease) - startY) * ease;
+        const curX = x + driftX * ease;
+        flake.style.transform =
+          "translate(" + curX + "px, " + y + "px) rotate(" + t * 180 + "deg)";
+        if (t < 1) {
+          requestAnimationFrame(frame);
+          return;
+        }
+        flake.remove();
+        if (bgTheme === "newyear") settleFlake(curX, size);
+      }
+      requestAnimationFrame(frame);
+    }
+
+    syncDrift();
+    const mobile = window.matchMedia("(max-width: 640px)").matches;
+    const spawnEvery = mobile ? 220 : 140;
+    setInterval(spawnFlake, spawnEvery);
+    for (let i = 0; i < (mobile ? 8 : 14); i++) {
+      setTimeout(spawnFlake, i * 90);
+    }
+  }
+
+  function applyTheme() {
+    const isNy = bgTheme === "newyear";
+    document.body.classList.toggle("theme-newyear", isNy);
+    if (styleTabMusic) styleTabMusic.hidden = !isNy;
+    if (themeOptions) {
+      themeOptions.querySelectorAll(".theme-btn").forEach((btn) => {
+        const on = btn.dataset.theme === bgTheme;
+        btn.classList.toggle("is-on", on);
+        btn.setAttribute("aria-pressed", on ? "true" : "false");
+      });
+    }
+    if (isNy) {
+      startNySnow();
+      if (musicPlayer) musicPlayer.unlock();
+    } else {
+      if (musicPlayer) musicPlayer.pause();
+      if (styleTab === "music") setStyleTab("pieces");
+    }
+  }
+
+  function saveTheme(id) {
+    if (!THEMES[id]) return;
+    bgTheme = id;
+    localStorage.setItem(THEME_KEY, id);
+    applyTheme();
+  }
+
+  function loadTheme() {
+    const raw = localStorage.getItem(THEME_KEY);
+    if (raw && THEMES[raw]) bgTheme = raw;
+  }
+
+  function setStyleTab(tab) {
+    const allowed = tab === "music" && bgTheme !== "newyear" ? "pieces" : tab;
+    styleTab = allowed;
+    if (!stylePanel) return;
+    stylePanel.querySelectorAll(".style-tab").forEach((btn) => {
+      const on = btn.dataset.tab === styleTab;
+      btn.classList.toggle("is-on", on);
+      btn.setAttribute("aria-selected", on ? "true" : "false");
+    });
+    stylePanel.querySelectorAll(".style-tab-pane").forEach((pane) => {
+      pane.hidden = pane.dataset.pane !== styleTab;
+    });
+  }
+
+  function buildStyleTabs() {
+    if (!stylePanel) return;
+    stylePanel.querySelectorAll(".style-tab").forEach((btn) => {
+      btn.addEventListener("click", () => setStyleTab(btn.dataset.tab));
+    });
+    if (themeOptions) {
+      themeOptions.querySelectorAll(".theme-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          saveTheme(btn.dataset.theme);
+          if (btn.dataset.theme === "newyear") setStyleTab("music");
+        });
+      });
+    }
+    setStyleTab("pieces");
+  }
 
   function setStylePanelOpen(open) {
     stylePanel.classList.toggle("is-collapsed", !open);
@@ -674,6 +844,7 @@
       styleOptions.appendChild(btn);
     });
     applyPieceStyle();
+    buildStyleTabs();
   }
 
   function wait(ms) {
@@ -1384,18 +1555,35 @@
   }
 
 
+  musicPlayer = ChessMusic.createMusicPlayer(
+    document.getElementById("bg-music"),
+    document.getElementById("music-toggle")
+  );
+  if (musicPaneToggle) musicPlayer.bindToggle(musicPaneToggle);
+
+  function unlockMusicOnce() {
+    if (bgTheme === "newyear") musicPlayer.unlock();
+  }
+
   loadDifficulty();
   loadPieceStyle();
+  loadTheme();
   const sessionUser = ChessAccounts.currentUser();
   if (sessionUser) applyAccountProgress(sessionUser);
   buildLevelUI();
   buildStyleUI();
+  applyTheme();
   loadStylePanelOpen();
   refreshAccountButton();
+  document.addEventListener("pointerdown", unlockMusicOnce, { once: true });
+  document.addEventListener("keydown", unlockMusicOnce, { once: true });
 
   setupNetworkHandlers();
 
-  btnPlay.addEventListener("click", showMode);
+  btnPlay.addEventListener("click", () => {
+    if (bgTheme === "newyear") musicPlayer.unlock();
+    showMode();
+  });
   btnModeBack.addEventListener("click", showHome);
   btnModeBot.addEventListener("click", showDifficulty);
   btnModeHotseat.addEventListener("click", () => startGame("hotseat"));

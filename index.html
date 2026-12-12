@@ -33,6 +33,185 @@
         background:
           linear-gradient(160deg, #0b1224 0%, #162033 45%, #0f172a 100%);
         color: var(--ink);
+        position: relative;
+        overflow-x: hidden;
+      }
+
+      body.theme-newyear {
+        background:
+          radial-gradient(ellipse 70% 50% at 15% 20%, rgba(34, 197, 94, 0.18), transparent 55%),
+          radial-gradient(ellipse 60% 40% at 85% 10%, rgba(248, 113, 113, 0.2), transparent 50%),
+          linear-gradient(165deg, #7f1d1d 0%, #b91c1c 40%, #9f1239 100%);
+      }
+
+      .ny-scene {
+        position: fixed;
+        inset: 0;
+        z-index: 0;
+        pointer-events: none;
+        display: none;
+        overflow: hidden;
+      }
+
+      body.theme-newyear .ny-scene {
+        display: block;
+      }
+
+      .ny-bg-tree {
+        position: absolute;
+        left: max(0px, 2vw);
+        bottom: 0;
+        width: min(34vw, 280px);
+        opacity: 0.95;
+      }
+
+      .ny-bg-tree img {
+        width: 100%;
+        height: auto;
+        display: block;
+        filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.35));
+      }
+
+      .ny-snow {
+        position: absolute;
+        inset: 0;
+        overflow: hidden;
+      }
+
+      .ny-flake {
+        position: absolute;
+        top: 0;
+        left: 0;
+        color: rgba(255, 255, 255, 0.92);
+        text-shadow: 0 0 6px rgba(255, 255, 255, 0.35);
+        will-change: transform;
+        pointer-events: none;
+      }
+
+      .ny-flake.is-settled {
+        position: absolute;
+      }
+
+      .ny-drift {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        height: var(--drift-h, 56px);
+        background:
+          linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.55) 35%, rgba(248, 250, 252, 0.92) 100%);
+        border-top-left-radius: 40% 18px;
+        border-top-right-radius: 45% 22px;
+        box-shadow: inset 0 8px 16px rgba(255, 255, 255, 0.35);
+      }
+
+      .music-dock {
+        position: fixed;
+        left: 14px;
+        bottom: 14px;
+        z-index: 24;
+        display: none;
+        gap: 0.35rem;
+        align-items: center;
+      }
+
+      body.theme-newyear .music-dock {
+        display: flex;
+      }
+
+      .music-toggle {
+        appearance: none;
+        border: 1px solid color-mix(in srgb, white 14%, transparent);
+        background: color-mix(in srgb, var(--panel) 92%, transparent);
+        color: var(--muted);
+        border-radius: 999px;
+        padding: 0.35rem 0.75rem;
+        font: inherit;
+        font-size: 0.72rem;
+        font-weight: 700;
+        cursor: pointer;
+      }
+
+      .music-toggle.is-on {
+        color: #fde68a;
+        border-color: color-mix(in srgb, #fbbf24 50%, transparent);
+      }
+
+      .style-tabs {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.3rem;
+        margin-bottom: 0.55rem;
+        grid-column: 1 / -1;
+      }
+
+      .style-tab {
+        appearance: none;
+        border: 1px solid color-mix(in srgb, white 14%, transparent);
+        background: color-mix(in srgb, white 8%, transparent);
+        color: var(--muted);
+        border-radius: 999px;
+        padding: 0.28rem 0.65rem;
+        font: inherit;
+        font-size: 0.72rem;
+        font-weight: 700;
+        cursor: pointer;
+      }
+
+      .style-tab.is-on {
+        color: #f8fafc;
+        background: color-mix(in srgb, #22c55e 28%, transparent);
+        border-color: color-mix(in srgb, #22c55e 45%, transparent);
+      }
+
+      .style-tab-pane {
+        grid-column: 1 / -1;
+      }
+
+      .style-tab-pane[hidden] {
+        display: none !important;
+      }
+
+      .style-tab-pane-pieces {
+        display: grid;
+        grid-template-columns: minmax(110px, 1fr) minmax(140px, 1.15fr);
+        gap: 0.75rem;
+        align-items: start;
+      }
+
+      .theme-options,
+      .music-pane {
+        display: grid;
+        gap: 0.35rem;
+      }
+
+      .theme-btn,
+      .music-pane .btn {
+        width: 100%;
+      }
+
+      .theme-btn.is-on {
+        border-color: color-mix(in srgb, #22c55e 50%, transparent);
+        background: color-mix(in srgb, #22c55e 18%, transparent);
+      }
+
+      .music-pane p {
+        margin: 0;
+        color: var(--muted);
+        font-size: 0.78rem;
+        line-height: 1.35;
+      }
+
+      body.theme-newyear .screen {
+        position: relative;
+        z-index: 2;
+      }
+
+      @media (max-width: 640px) {
+        .ny-bg-tree {
+          width: min(42vw, 160px);
+          opacity: 0.75;
+        }
       }
 
       .version {
@@ -1325,7 +1504,7 @@
     </style>
   </head>
   <body>
-    <p class="version" id="app-version">v1.9.4</p>
+    <p class="version" id="app-version">v1.10.0</p>
     
     <button type="button" class="account-btn" id="account-btn">аккаунт</button>
     <div class="account-modal" id="account-modal" hidden>
@@ -1416,14 +1595,53 @@
       </div>
     </div>
     <button type="button" class="style-toggle" id="style-toggle" aria-expanded="true" aria-controls="style-panel">стиль</button>
-    <aside class="style-panel" id="style-panel" aria-label="Стиль фигур">
-      <div class="style-panel-main">
-        <p class="style-panel-title">Стиль</p>
-        <div class="style-options" id="style-options"></div>
-        <div class="style-preview" id="style-preview" aria-hidden="true"></div>
+    <aside class="style-panel" id="style-panel" aria-label="Стили и тема">
+      <div class="style-tabs" role="tablist" aria-label="Разделы панели">
+        <button type="button" class="style-tab is-on" data-tab="pieces" role="tab" aria-selected="true">Стиль</button>
+        <button type="button" class="style-tab" data-tab="theme" role="tab" aria-selected="false">Тема</button>
+        <button type="button" class="style-tab" data-tab="music" id="style-tab-music" role="tab" aria-selected="false" hidden>Музыка</button>
       </div>
-      <div class="style-legend" id="style-legend" aria-label="Справка по фигурам"></div>
+
+      <div class="style-tab-pane style-tab-pane-pieces" data-pane="pieces" id="pane-pieces">
+        <div class="style-panel-main">
+          <p class="style-panel-title">Стиль фигур</p>
+          <div class="style-options" id="style-options"></div>
+          <div class="style-preview" id="style-preview" aria-hidden="true"></div>
+        </div>
+        <div class="style-legend" id="style-legend" aria-label="Справка по фигурам"></div>
+      </div>
+
+      <div class="style-tab-pane" data-pane="theme" id="pane-theme" hidden>
+        <p class="style-panel-title">Фон</p>
+        <div class="theme-options" id="theme-options">
+          <button type="button" class="style-btn theme-btn is-on" data-theme="classic" aria-pressed="true">Обычная</button>
+          <button type="button" class="style-btn theme-btn" data-theme="newyear" aria-pressed="false">Новый год</button>
+        </div>
+      </div>
+
+      <div class="style-tab-pane" data-pane="music" id="pane-music" hidden>
+        <p class="style-panel-title">Музыка</p>
+        <div class="music-pane">
+          <p>Сейчас играет Jingle Bells — праздничная мелодия для темы «Новый год».</p>
+          <button type="button" class="btn btn-tool" id="music-pane-toggle">♪ музыка вкл</button>
+        </div>
+      </div>
     </aside>
+
+    <div class="ny-scene" aria-hidden="true">
+      <div class="ny-bg-tree">
+        <img src="assets/ny/tree.png" alt="" width="400" height="512" decoding="async" />
+      </div>
+      <div class="ny-snow" id="ny-snow"></div>
+      <div class="ny-drift" id="ny-drift"></div>
+    </div>
+
+    <div class="music-dock" aria-label="Музыка">
+      <button type="button" class="music-toggle" id="music-toggle" aria-pressed="true">♪ музыка вкл</button>
+    </div>
+    <audio id="bg-music" loop preload="auto" playsinline>
+      <source src="assets/audio/jingle-bells.m4a" type="audio/mp4" />
+    </audio>
 
     <section id="screen-home" class="screen" aria-label="Стартовый экран">
       <button type="button" class="btn btn-play-hero" id="btn-play">Играть</button>
@@ -1500,12 +1718,13 @@
     </section>
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.5/peerjs.min.js"></script>
-    <script src="accounts.js?v=1.9.4"></script>
-    <script src="chess.js?v=1.9.4"></script>
-    <script src="network.js?v=1.9.4"></script>
-    <script src="celebrate.js?v=1.9.4"></script>
-    <script src="bot.js?v=1.9.4"></script>
-    <script src="teacher.js?v=1.9.4"></script>
-    <script src="app.js?v=1.9.4"></script>
+    <script src="accounts.js?v=1.10.0"></script>
+    <script src="chess.js?v=1.10.0"></script>
+    <script src="network.js?v=1.10.0"></script>
+    <script src="celebrate.js?v=1.10.0"></script>
+    <script src="bot.js?v=1.10.0"></script>
+    <script src="teacher.js?v=1.10.0"></script>
+    <script src="music.js?v=1.10.0"></script>
+    <script src="app.js?v=1.10.0"></script>
   </body>
 </html>
