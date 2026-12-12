@@ -35,21 +35,29 @@
   };
 
   function randomCode() {
+    const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     let out = "";
     for (let i = 0; i < 6; i++) {
-      out += String(Math.floor(Math.random() * 10));
+      out += alphabet[Math.floor(Math.random() * alphabet.length)];
     }
     return out;
   }
 
   function roomIdFromCode(code) {
-    return PREFIX + normalizeCode(code);
+    return (
+      PREFIX +
+      String(code || "")
+        .trim()
+        .toUpperCase()
+        .replace(/[^A-Z0-9]/g, "")
+    );
   }
 
   function normalizeCode(code) {
     return String(code || "")
       .trim()
-      .replace(/\D/g, "");
+      .toUpperCase()
+      .replace(/[^A-Z0-9]/g, "");
   }
 
   function peerErrorMessage(err, fallback) {
@@ -434,17 +442,13 @@
       throw new Error(msg);
     }
 
-    function sendMove(move, promotionType) {
+    function sendMove(move) {
       if (!conn || !conn.open) return false;
-      const promo =
-        promotionType ||
-        (typeof move.promotion === "string" ? move.promotion : null) ||
-        (move.promotion ? "q" : null);
       conn.send({
         type: "move",
         from: move.from,
         to: move.to,
-        promotion: promo || undefined,
+        promotion: move.promotion ? "q" : undefined,
         enPassant: Boolean(move.enPassant),
       });
       return true;

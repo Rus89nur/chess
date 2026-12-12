@@ -175,20 +175,6 @@
         p: "Верити",
       },
     },
-    newyear: {
-      id: "newyear",
-      title: "Новый год",
-      board: { light: "#fff4e5", dark: "#1b4d3e" },
-      glyphs: { k: "🎅", q: "🤶", r: "🎁", b: "❄️", n: "🦌", p: "⛄" },
-      hints: {
-        k: "Дед Мороз",
-        q: "Снегурочка",
-        r: "подарок",
-        b: "снежинка",
-        n: "олень",
-        p: "снеговик",
-      },
-    },
   };
 
   const ANIM_MS = 280;
@@ -202,10 +188,7 @@
   const difficultyScreen = document.getElementById("screen-difficulty");
   const boardScreen = document.getElementById("screen-board");
   const boardEl = document.getElementById("board");
-  const promoOverlay = document.getElementById("promo-overlay");
-  const promoChoices = document.getElementById("promo-choices");
   const statusEl = document.getElementById("board-status");
-  const PROMO_TYPES = ["q", "r", "b", "n"];
   const btnPlay = document.getElementById("btn-play");
   const btnBack = document.getElementById("btn-back");
   const btnTeacher = document.getElementById("btn-teacher");
@@ -758,13 +741,7 @@
     syncLevelUI();
   }
 
-  function hidePromotion() {
-    if (promoOverlay) promoOverlay.hidden = true;
-    if (promoChoices) promoChoices.replaceChildren();
-  }
-
   function hideAllScreens() {
-    hidePromotion();
     home.hidden = true;
     modeScreen.hidden = true;
     difficultyScreen.hidden = true;
@@ -1131,11 +1108,11 @@
     setTeacherComment(review);
   }
 
-  function recordMove(move, side, beforePiece, promotionType) {
+  function recordMove(move, side, beforePiece) {
     gameLog.push({
       from: { r: move.from.r, c: move.from.c },
       to: { r: move.to.r, c: move.to.c },
-      promotion: move.promotion ? promotionType || "q" : null,
+      promotion: Boolean(move.promotion),
       enPassant: Boolean(move.enPassant),
       castle: Boolean(move.castle),
       side,
@@ -1143,51 +1120,6 @@
       vsBot: playMode === "bot",
     });
     syncAnalyzeButton();
-  }
-
-  function promotionTypeOf(entry) {
-    if (!entry || !entry.promotion) return undefined;
-    if (typeof entry.promotion === "string") return entry.promotion;
-    return "q";
-  }
-
-  function askPromotion(color) {
-    return new Promise((resolve) => {
-      if (!promoOverlay || !promoChoices) {
-        resolve("q");
-        return;
-      }
-      const style = currentStyle();
-      promoChoices.replaceChildren();
-      PROMO_TYPES.forEach((type) => {
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "promo-btn";
-        btn.dataset.type = type;
-        btn.setAttribute("aria-label", PIECE_NAMES[type] || type);
-        if (style.images && style.images[type]) {
-          btn.classList.add("has-image");
-          const img = document.createElement("img");
-          img.src = style.images[type];
-          img.alt = "";
-          img.draggable = false;
-          if (color === "b") {
-            img.style.filter =
-              "brightness(0.48) saturate(0.85) contrast(1.2)";
-          }
-          btn.appendChild(img);
-        } else {
-          btn.textContent = (style.glyphs && style.glyphs[type]) || type;
-        }
-        btn.addEventListener("click", () => {
-          promoOverlay.hidden = true;
-          promoChoices.replaceChildren();
-          resolve(type);
-        });
-        promoChoices.appendChild(btn);
-      });
-      promoOverlay.hidden = false;
-    });
   }
 
   function showAnalyzeAt(index) {
@@ -1200,7 +1132,7 @@
 
     for (let i = 0; i <= analyzeIndex; i++) {
       const m = gameLog[i];
-      game.move(m.from, m.to, promotionTypeOf(m));
+      game.move(m.from, m.to, "q");
       if (i === analyzeIndex) {
         lastMove = { from: { ...m.from }, to: { ...m.to } };
       }
@@ -1262,7 +1194,7 @@
     lastMove = null;
     for (let i = 0; i < gameLog.length; i++) {
       const m = gameLog[i];
-      game.move(m.from, m.to, promotionTypeOf(m));
+      game.move(m.from, m.to, "q");
       lastMove = { from: { ...m.from }, to: { ...m.to } };
     }
     clearSelection();
@@ -1277,7 +1209,7 @@
     }
   }
 
-  async function performMove(move, side, alternatives, forcedPromotion) {
+  async function performMove(move, side, alternatives) {
     const before = game.getState();
     const piece = before.board[move.from.r][move.from.c];
     const alts = alternatives || collectMoves();
@@ -1290,16 +1222,6 @@
       };
       captured = before.board[captureSquare.r][captureSquare.c];
     }
-
-    let promotionType = forcedPromotion || null;
-    if (move.promotion && !promotionType) {
-      busy = true;
-      clearSelection();
-      renderBoard();
-      promotionType = await askPromotion(piece ? piece.color : side);
-    }
-    if (move.promotion && !promotionType) promotionType = "q";
-
     busy = true;
     clearSelection();
     renderBoard();
@@ -1308,8 +1230,8 @@
     }
     await animatePiece(move.from, move.to, piece);
 
-    const result = game.move(move.from, move.to, promotionType);
-    if (!result || result === false || result.needsPromotion) {
+    const result = game.move(move.from, move.to, "q");
+    if (!result || result === false) {
       busy = false;
       renderBoard();
       return false;
@@ -1317,7 +1239,7 @@
 
     lastMove = { from: { ...move.from }, to: { ...move.to } };
     if (!analyzeMode) {
-      recordMove(move, side, piece, promotionType);
+      recordMove(move, side, piece);
       reviewAndShow(before, move, side, alts);
     }
     renderBoard();
@@ -1328,7 +1250,7 @@
       network &&
       network.isConnected()
     ) {
-      network.sendMove(move, promotionType);
+      network.sendMove(move);
     }
 
     if (result.status === "checkmate") {
@@ -1381,7 +1303,7 @@
       }
 
       const choice = ChessBot.pickMove(game, moves, difficulty);
-      await performMove(choice, "b", moves, choice.promotion ? "q" : null);
+      await performMove(choice, "b", moves);
     }, thinkMs);
   }
 
@@ -1432,7 +1354,6 @@
   function startGame(mode, options) {
     clearBotTimer();
     if (analyzeMode) exitAnalyze();
-    hidePromotion();
     playMode = mode;
     vsBot = mode === "bot";
     myColor = options && options.myColor ? options.myColor : null;
@@ -1454,22 +1375,16 @@
 
   async function onNetworkMove(data) {
     if (!game || playMode !== "network") return;
-    const promo =
-      typeof data.promotion === "string" && data.promotion
-        ? data.promotion
-        : data.promotion
-          ? "q"
-          : null;
     const move = {
       from: data.from,
       to: data.to,
-      promotion: Boolean(promo),
+      promotion: Boolean(data.promotion),
       enPassant: Boolean(data.enPassant),
     };
     applyingNetworkMove = true;
     try {
       const alternatives = collectMoves();
-      await performMove(move, game.getState().turn, alternatives, promo);
+      await performMove(move, game.getState().turn, alternatives);
     } finally {
       applyingNetworkMove = false;
     }
@@ -1499,53 +1414,6 @@
   }
 
 
-  function startNySnow() {
-    const layer = document.getElementById("ny-snow");
-    const drift = document.getElementById("ny-drift");
-    const cardDrift = document.getElementById("ny-card-drift");
-    if (!layer || layer.childElementCount) return;
-
-    const count = window.matchMedia("(max-width: 640px)").matches ? 34 : 52;
-    for (let i = 0; i < count; i++) {
-      const flake = document.createElement("span");
-      flake.className = "ny-flake";
-      flake.textContent = Math.random() > 0.72 ? "❄" : "•";
-      flake.style.left = Math.random() * 100 + "%";
-      flake.style.fontSize = 0.45 + Math.random() * 0.95 + "rem";
-      flake.style.animationDuration = 7 + Math.random() * 10 + "s";
-      flake.style.animationDelay = -Math.random() * 12 + "s";
-      flake.style.opacity = String(0.35 + Math.random() * 0.55);
-      layer.appendChild(flake);
-    }
-
-    let driftH = 48;
-    let cardH = 16;
-    const driftMax = Math.min(160, Math.round(window.innerHeight * 0.22));
-    const cardMax = 34;
-    if (drift) drift.style.setProperty("--drift-h", driftH + "px");
-    if (cardDrift) cardDrift.style.setProperty("--card-drift-h", cardH + "px");
-
-    setInterval(() => {
-      if (drift && driftH < driftMax) {
-        driftH = Math.min(driftMax, driftH + 2);
-        drift.style.setProperty("--drift-h", driftH + "px");
-      }
-      if (cardDrift && cardH < cardMax) {
-        cardH = Math.min(cardMax, cardH + 0.6);
-        cardDrift.style.setProperty("--card-drift-h", cardH + "px");
-      }
-    }, 900);
-  }
-
-  const musicPlayer = ChessMusic.createMusicPlayer(
-    document.getElementById("bg-music"),
-    document.getElementById("music-toggle")
-  );
-
-  function unlockMusicOnce() {
-    musicPlayer.unlock();
-  }
-
   loadDifficulty();
   loadPieceStyle();
   const sessionUser = ChessAccounts.currentUser();
@@ -1554,16 +1422,10 @@
   buildStyleUI();
   loadStylePanelOpen();
   refreshAccountButton();
-  startNySnow();
-  document.addEventListener("pointerdown", unlockMusicOnce, { once: true });
-  document.addEventListener("keydown", unlockMusicOnce, { once: true });
 
   setupNetworkHandlers();
 
-  btnPlay.addEventListener("click", () => {
-    musicPlayer.unlock();
-    showMode();
-  });
+  btnPlay.addEventListener("click", showMode);
   btnModeBack.addEventListener("click", showHome);
   btnModeBot.addEventListener("click", showDifficulty);
   btnModeHotseat.addEventListener("click", () => startGame("hotseat"));
@@ -1599,9 +1461,6 @@
       btnNetCreate.disabled = false;
       btnNetJoin.disabled = false;
     }
-  });
-  netCodeInput.addEventListener("input", () => {
-    netCodeInput.value = netCodeInput.value.replace(/\D/g, "").slice(0, 6);
   });
   netCodeInput.addEventListener("keydown", (event) => {
     if (event.key === "Enter") btnNetJoin.click();
