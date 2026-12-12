@@ -19,56 +19,15 @@
     return particles;
   }
 
-  function seasonFinaleMessage() {
-    const season =
-      (global.ChessExtras && ChessExtras.getSeason && ChessExtras.getSeason()) ||
-      "newyear";
-    if (season === "halloween") return "Жутко красивая победа! 🎃";
-    if (season === "summer") return "Солнечная победа! ☀️";
-    if (season === "classic") return "Отличная партия!";
-    return "Новогодняя победа! 🎄";
-  }
-
-  function showCelebration(options) {
-    const opts = options || {};
+  function showFirstWinCelebration() {
     return new Promise((resolve) => {
       const overlay = document.createElement("div");
       overlay.className = "win-overlay";
-      const shareBtn = opts.shareText
-        ? '<button type="button" class="btn btn-tool win-share">Поделиться</button>'
-        : "";
       overlay.innerHTML =
         '<canvas class="win-fireworks" aria-hidden="true"></canvas>' +
-        '<p class="win-banner">' +
-        (opts.title || seasonFinaleMessage()) +
-        "</p>" +
-        '<p class="win-sub">' +
-        (opts.subtitle || "Мы рады, что вы выбрали наш сайт") +
-        "</p>" +
-        '<div class="win-actions">' +
-        shareBtn +
-        '<button type="button" class="btn btn-play-hero win-close">Отлично</button>' +
-        "</div>";
+        '<p class="win-banner">Мы рады, что вы выбрали наш сайт</p>' +
+        '<button type="button" class="btn btn-play-hero win-close">Отлично</button>';
       document.body.appendChild(overlay);
-
-      if (opts.shareText) {
-        const share = overlay.querySelector(".win-share");
-        if (share) {
-          share.addEventListener("click", async () => {
-            const text = opts.shareText;
-            try {
-              if (navigator.share) {
-                await navigator.share({ text: text });
-              } else if (navigator.clipboard && navigator.clipboard.writeText) {
-                await navigator.clipboard.writeText(text);
-                share.textContent = "Скопировано!";
-              } else {
-                window.prompt("Скопируй:", text);
-              }
-            } catch (_) {}
-          });
-        }
-      }
 
       const canvas = overlay.querySelector("canvas");
       const ctx = canvas.getContext("2d");
@@ -86,7 +45,7 @@
       const colors = ["#22c55e", "#38bdf8", "#fbbf24", "#f472b6", "#a78bfa", "#f87171"];
       let spawnAcc = 0;
 
-      function frame() {
+      function frame(ts) {
         if (!alive) return;
         ctx.clearRect(0, 0, canvas.width, canvas.height);
         spawnAcc += 1;
@@ -128,12 +87,5 @@
     });
   }
 
-  function showFirstWinCelebration() {
-    return showCelebration({
-      title: seasonFinaleMessage(),
-      subtitle: "Мы рады, что вы выбрали наш сайт",
-    });
-  }
-
-  global.ChessCelebrate = { showFirstWinCelebration, showCelebration };
+  global.ChessCelebrate = { showFirstWinCelebration };
 })(typeof window !== "undefined" ? window : globalThis);

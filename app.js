@@ -200,13 +200,6 @@
   const home = document.getElementById("screen-home");
   const modeScreen = document.getElementById("screen-mode");
   const difficultyScreen = document.getElementById("screen-difficulty");
-  const bossesScreen = document.getElementById("screen-bosses");
-  const campaignScreen = document.getElementById("screen-campaign");
-  const arcadeScreen = document.getElementById("screen-arcade");
-  const wheelScreen = document.getElementById("screen-wheel");
-  const chaosScreen = document.getElementById("screen-chaos");
-  const collectionScreen = document.getElementById("screen-collection");
-  const memoryScreen = document.getElementById("screen-memory");
   const boardScreen = document.getElementById("screen-board");
   const boardEl = document.getElementById("board");
   const promoOverlay = document.getElementById("promo-overlay");
@@ -285,34 +278,10 @@
   let teacherOn = false;
   let difficulty = 3;
   let vsBot = true;
-  let playMode = "bot"; // bot | hotseat | network | puzzle
+  let playMode = "bot"; // bot | hotseat | network
   let myColor = null; // w | b | null
   let network = ChessNetwork.createNetwork();
-  let hintUsed = false;
-  let usedHintThisGame = false;
-  let puzzleMode = null;
-  let gameOver = false;
-  let rematchPending = false;
-  let customFen = null;
-  let preferredColor = "w";
-  let timeControlId = "off";
-  let clock = null; // { w, b, base, inc, active, lastTick }
-  let clockTimer = null;
-  let matePuzzleIndex = 0;
-  let lastPuzzleKind = "fork";
   let applyingNetworkMove = false;
-  let activeBoss = null;
-  let captureCombo = 0;
-  let powers = { freeze: true, golden: true, fanfare: true };
-  let freezeNextBot = false;
-  let campaignStage = null;
-  let arcade = null; // { score, left, timer }
-  let arcadeMode = false;
-  let bonusPowerRefill = false;
-  let chaosMods = [];
-  let treasureSquare = null;
-  let treasureClaimed = false;
-  let memoryState = null;
   let mateEffect = null;
   let pieceStyle = "classic";
   let previewStyle = null;
@@ -454,25 +423,15 @@
     renderAccountModal();
   }
 
-  function playerSide() {
-    if (playMode === "bot" || playMode === "puzzle") return myColor || "w";
-    if (playMode === "network") return myColor;
-    return null;
-  }
-
-  function botSide() {
-    return playerSide() === "b" ? "w" : "b";
-  }
-
   function didPlayerWin(loserColor) {
-    if (playMode === "bot") return loserColor === botSide();
+    if (playMode === "bot") return loserColor === "b";
     if (playMode === "network") return Boolean(myColor) && loserColor !== myColor;
     if (playMode === "hotseat") return true;
     return false;
   }
 
   function didPlayerLose(loserColor) {
-    if (playMode === "bot") return loserColor === playerSide();
+    if (playMode === "bot") return loserColor === "w";
     if (playMode === "network") return Boolean(myColor) && loserColor === myColor;
     return false;
   }
@@ -491,108 +450,18 @@
       won = didPlayerWin(loserColor);
       lost = didPlayerLose(loserColor);
     }
-    if (kind === "draw") {
-      ChessExtras.bumpRating("draw");
-      refreshExtrasPanel();
-      return;
-    }
     if (won) {
       const result = ChessAccounts.recordWin();
-      ChessExtras.bumpRating("win");
-      const streak = ChessExtras.bumpStreak(true);
-      ChessExtras.petCheer(true);
-      let xpGain = 28 + Math.min(40, (difficulty || 1) * 4);
-      if (activeBoss) xpGain += 40;
-      if (streak.n >= 2) xpGain += 10;
-      grantXp(xpGain, "win");
-      ChessFun.bumpRankPoints(12 + (activeBoss ? 10 : 0) + (chaosMods.length ? 8 : 0));
-      ChessFun.addChestKeys(1);
-      if (chaosMods.length) {
-        const ev = ChessFun.getDailyEvent();
-        if (ev && ev.kind === "chaos_chest") ChessFun.addChestKeys(1);
-        ChessFun.unlockTitle("chaos");
-        toastAchievement(ChessExtras.unlockAchievement("chaos"));
-      }
-      toastAchievement(ChessExtras.unlockAchievement("first_win"));
-      if (!usedHintThisGame) {
-        toastAchievement(ChessExtras.unlockAchievement("hintless"));
-      }
-      if (streak.n >= 3) {
-        toastAchievement(ChessExtras.unlockAchievement("streak3"));
-      }
-      const qWin = ChessExtras.progressDailyQuest("win");
-      if (qWin && qWin.done) {
-        toastAchievement({ title: "Квест дня!", desc: qWin.title });
-        grantXp(20);
-      }
-      if (activeBoss) {
-        toastAchievement(ChessExtras.unlockAchievement(activeBoss.ach));
-        const qBoss = ChessExtras.progressDailyQuest("boss");
-        if (qBoss && qBoss.done) {
-          toastAchievement({ title: "Квест дня!", desc: qBoss.title });
-          grantXp(20);
-        }
-      }
-      if (campaignStage && (campaignStage.type === "bot" || campaignStage.type === "boss")) {
-        completeCampaignStage(campaignStage);
-      }
       refreshAccountButton();
-      refreshExtrasPanel();
-      refreshHomeMeta();
-      if (activeBoss) {
-        await ChessCelebrate.showCelebration({
-          title: activeBoss.emoji + " " + activeBoss.winLine,
-          subtitle: "Победа над боссом «" + activeBoss.name + "»!",
-          shareText: ChessExtras.shareText({
-            title: "Я победил босса «" + activeBoss.name + "» на сайте Арсения!",
-            detail: "Серия побед: " + streak.n + ".",
-          }),
-        });
-      } else if (result && result.firstWin) {
+      if (result && result.firstWin) {
         await ChessCelebrate.showFirstWinCelebration();
-      } else if (streak.n >= 2) {
-        await ChessCelebrate.showCelebration({
-          title: "Серия x" + streak.n + "!",
-          subtitle: seasonWinSub(),
-          shareText: ChessExtras.shareText({
-            title: "У меня серия из " + streak.n + " побед в шахматах Арсения!",
-          }),
-        });
       }
       return;
     }
     if (lost) {
       ChessAccounts.recordLoss();
-      ChessExtras.bumpRating("loss");
-      ChessExtras.bumpStreak(false);
-      ChessExtras.petCheer(false);
-      ChessFun.bumpRankPoints(-4);
-      grantXp(6);
-      if (activeBoss) {
-        statusEl.textContent = activeBoss.emoji + " " + activeBoss.loseLine;
-        ChessExtras.speak(activeBoss.loseLine);
-      }
       refreshAccountButton();
-      refreshExtrasPanel();
-      refreshHomeMeta();
     }
-  }
-
-  function completeCampaignStage(stage) {
-    if (!stage) return;
-    const res = ChessExtras.clearCampaignStage(stage.id);
-    grantXp(stage.xp || 40);
-    ChessExtras.progressDailyQuest("campaign");
-    toastAchievement({ title: "Этап пройден!", desc: stage.title });
-    if (res.allDone) {
-      toastAchievement(ChessExtras.unlockAchievement("campaign"));
-      grantXp(150);
-    }
-    campaignStage = null;
-  }
-
-  function seasonWinSub() {
-    return "Мы рады, что вы выбрали наш сайт";
   }
 
 
@@ -780,7 +649,6 @@
   function savePieceStyle(id) {
     if (!STYLES[id]) return;
     pieceStyle = id;
-    toastAchievement(ChessExtras.unlockAchievement("styles"));
     localStorage.setItem(STYLE_KEY, id);
     applyPieceStyle();
     if (ChessAccounts.currentUser()) {
@@ -895,786 +763,26 @@
     if (promoChoices) promoChoices.replaceChildren();
   }
 
-  function setLobbyLayout(onBoard) {
-    document.body.classList.toggle("on-board", Boolean(onBoard));
-    document.body.classList.toggle("lobby-home", !onBoard);
-  }
-
   function hideAllScreens() {
     hidePromotion();
     home.hidden = true;
     modeScreen.hidden = true;
     difficultyScreen.hidden = true;
     networkScreen.hidden = true;
-    if (bossesScreen) bossesScreen.hidden = true;
-    if (campaignScreen) campaignScreen.hidden = true;
-    if (arcadeScreen) arcadeScreen.hidden = true;
-    if (wheelScreen) wheelScreen.hidden = true;
-    if (chaosScreen) chaosScreen.hidden = true;
-    if (collectionScreen) collectionScreen.hidden = true;
-    if (memoryScreen) memoryScreen.hidden = true;
     boardScreen.hidden = true;
   }
 
-  function toastXp(gain, leveled) {
-    if (!gain) return;
-    const el = document.createElement("div");
-    el.className = "xp-toast";
-    el.textContent = leveled
-      ? "⬆ Новый уровень! +" + gain + " XP"
-      : "+" + gain + " XP";
-    document.body.appendChild(el);
-    setTimeout(() => el.remove(), 1400);
-  }
-
-  function grantXp(amount, reason) {
-    let gain = amount || 0;
-    const ev = ChessFun.getDailyEvent();
-    if (ev && ev.kind === "xp_bonus") gain = Math.round(gain * ev.value);
-    if (chaosHas("xp2") && reason === "win") gain = Math.round(gain * 2);
-    const res = ChessExtras.addXp(gain);
-    toastXp(res.gained, res.leveled);
-    if (res.leveled) {
-      ChessExtras.speak("Новый уровень " + res.level + "!");
-      if (res.level >= 5) toastAchievement(ChessExtras.unlockAchievement("level5"));
-      if (res.level >= 10) toastAchievement(ChessExtras.unlockAchievement("level10"));
-      confettiBurst();
-    }
-    refreshHomeMeta();
-    return res;
-  }
-
-  function refreshHomeMeta() {
-    const streak = ChessExtras.getStreak();
-    const pill = document.getElementById("streak-pill");
-    if (pill) {
-      if (streak.n > 0) {
-        pill.hidden = false;
-        pill.textContent =
-          "🔥 Серия: " + streak.n + (streak.best > streak.n ? " · рекорд " + streak.best : "");
-      } else if (streak.best > 0) {
-        pill.hidden = false;
-        pill.textContent = "🔥 Рекорд серии: " + streak.best;
-      } else {
-        pill.hidden = true;
-      }
-    }
-
-    const prog = ChessExtras.getProgress();
-    const lvl = document.getElementById("xp-level-label");
-    const nums = document.getElementById("xp-numbers");
-    const fill = document.getElementById("xp-fill");
-    if (lvl) lvl.textContent = "Ур. " + prog.level;
-    if (nums) nums.textContent = prog.into + " / " + prog.need;
-    if (fill) {
-      fill.style.width =
-        Math.max(4, Math.min(100, (prog.into / Math.max(1, prog.need)) * 100)) + "%";
-    }
-
-    const pet = ChessExtras.getPet();
-    const petEmoji = document.getElementById("pet-emoji");
-    const petName = document.getElementById("pet-name");
-    const petMood = document.getElementById("pet-mood");
-    if (petEmoji) petEmoji.textContent = pet.emoji;
-    if (petName) petName.textContent = pet.name;
-    if (petMood) {
-      petMood.textContent =
-        pet.title + " · " + pet.mood + " · ♥ " + pet.happiness;
-    }
-
-    const quests = ChessExtras.getDailyQuests();
-    const homeQuest = document.getElementById("home-quest");
-    if (homeQuest) {
-      homeQuest.hidden = false;
-      homeQuest.innerHTML =
-        "<strong>Квесты дня</strong><br>" +
-        quests
-          .map(
-            (q) =>
-              (q.done ? "✓ " : "○ ") +
-              q.title +
-              " (" +
-              q.progress +
-              "/" +
-              q.target +
-              ")"
-          )
-          .join("<br>");
-    }
-    const questList = document.getElementById("quest-panel-list");
-    if (questList) {
-      questList.innerHTML = "";
-      quests.forEach((q) => {
-        const li = document.createElement("li");
-        li.textContent =
-          (q.done ? "✓ " : "○ ") +
-          q.title +
-          " (" +
-          q.progress +
-          "/" +
-          q.target +
-          ")";
-        questList.appendChild(li);
-      });
-    }
-
-    const best = document.getElementById("arcade-best");
-    if (best) best.textContent = String(ChessExtras.getArcadeBest());
-
-    const rank = ChessFun.getRank();
-    const rankPill = document.getElementById("rank-pill");
-    if (rankPill) {
-      rankPill.textContent =
-        rank.emoji +
-        " " +
-        rank.label +
-        " · " +
-        rank.pts +
-        (rank.nextAt != null ? " → " + rank.nextAt : "");
-    }
-    const ev = ChessFun.getDailyEvent();
-    const banner = document.getElementById("event-banner");
-    if (banner && ev) {
-      banner.textContent = "📅 " + ev.title + ": " + ev.text;
-    }
-    const loot = ChessFun.getLoot();
-    const titleMeta = ChessFun.TITLES.find((t) => t.id === loot.activeTitle);
-    const nyTag = document.querySelector(".ny-tag");
-    if (nyTag && titleMeta) {
-      nyTag.textContent = titleMeta.label + " · Шахматы";
-    }
-  }
-
-  function chaosHas(id) {
-    return chaosMods.some((m) => m.id === id);
-  }
-
-  function syncChaosBanner() {
-    const el = document.getElementById("chaos-banner");
-    if (!el) return;
-    if (!chaosMods.length) {
-      el.hidden = true;
-      el.textContent = "";
-      return;
-    }
-    el.hidden = false;
-    el.textContent = chaosMods
-      .map((m) => m.emoji + " " + m.title)
-      .join(" · ");
-  }
-
-  function applyBoardSkin() {
-    if (!boardEl) return;
-    ChessFun.BOARD_SKINS.forEach((s) => {
-      if (s.className) boardEl.classList.remove(s.className);
-    });
-    const loot = ChessFun.getLoot();
-    const skin = ChessFun.BOARD_SKINS.find((b) => b.id === loot.activeBoard);
-    if (skin && skin.className) boardEl.classList.add(skin.className);
-  }
-
-  function showChaosLobby() {
-    clearBotTimer();
-    stopClockTicker();
-    stopArcadeTimer();
-    hideAllScreens();
-    setLobbyLayout(false);
-    if (chaosScreen) chaosScreen.hidden = false;
-  }
-
-  function startChaosGame() {
-    chaosMods = ChessFun.rollChaosMods(2);
-    treasureSquare = chaosHas("treasure") ? ChessFun.pickTreasureSquare() : null;
-    treasureClaimed = false;
-    const level = 2 + Math.floor(Math.random() * 5);
-    difficulty = level;
-    syncLevelUI();
-    const opts = {
-      myColor: "w",
-      timeControlId: chaosHas("blitz") ? "5+0" : "off",
-      chaos: true,
-    };
-    // blitz uses 5+0 as closest available; we'll shrink after start if needed
-    startGame("bot", opts);
-    if (chaosHas("blitz") && clock) {
-      clock.w = 120000;
-      clock.b = 120000;
-      renderClocks();
-    }
-    if (chaosHas("powered")) {
-      powers = { freeze: true, golden: true, fanfare: true };
-      syncPowerBar();
-    }
-    syncChaosBanner();
-    statusEl.textContent =
-      "Хаос: " + chaosMods.map((m) => m.title).join(" + ");
-    ChessExtras.speak("Хаос-режим! " + chaosMods.map((m) => m.title).join(" и "));
-    toastAchievement({ title: "Хаос!", desc: statusEl.textContent });
-  }
-
-  function showCollection() {
-    hideAllScreens();
-    setLobbyLayout(false);
-    if (collectionScreen) collectionScreen.hidden = false;
-    renderCollection();
-  }
-
-  function renderCollection() {
-    const loot = ChessFun.getLoot();
-    const keys = document.getElementById("collection-keys");
-    if (keys) keys.textContent = "Ключи от сундуков: " + (loot.keys || 0);
-    const titles = document.getElementById("title-list");
-    const boards = document.getElementById("board-skin-list");
-    if (titles) {
-      titles.innerHTML = "";
-      ChessFun.TITLES.forEach((t) => {
-        const owned = loot.titles.indexOf(t.id) >= 0;
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.textContent = (owned ? "" : "🔒 ") + t.label;
-        btn.disabled = !owned;
-        btn.className = loot.activeTitle === t.id ? "is-on" : "";
-        if (owned) {
-          btn.addEventListener("click", () => {
-            ChessFun.setActiveTitle(t.id);
-            renderCollection();
-            refreshHomeMeta();
-          });
-        }
-        titles.appendChild(btn);
-      });
-    }
-    if (boards) {
-      boards.innerHTML = "";
-      ChessFun.BOARD_SKINS.forEach((b) => {
-        const owned = loot.boards.indexOf(b.id) >= 0;
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.textContent = (owned ? "" : "🔒 ") + b.label;
-        btn.disabled = !owned;
-        btn.className = loot.activeBoard === b.id ? "is-on" : "";
-        if (owned) {
-          btn.addEventListener("click", () => {
-            ChessFun.setActiveBoard(b.id);
-            renderCollection();
-            applyBoardSkin();
-          });
-        }
-        boards.appendChild(btn);
-      });
-    }
-  }
-
-  function openChestFlow() {
-    const res = ChessFun.openChest();
-    if (!res.ok) {
-      statusEl && (statusEl.textContent = "Нужен ключ! Выигрывай партии.");
-      ChessExtras.speak("Нужен ключ от сундука");
-      toastAchievement({ title: "Нет ключа", desc: "Победи, чтобы получить ключ" });
-      return;
-    }
-    const loot = ChessFun.getLoot();
-    if (loot.chestsOpened >= 3) {
-      toastAchievement(ChessExtras.unlockAchievement("loot"));
-    }
-    let text = "Сундук пуст?";
-    if (res.reward.kind === "xp") {
-      grantXp(res.reward.amount);
-      text = "Внутри +" + res.reward.amount + " XP!";
-    } else if (res.reward.kind === "title") {
-      text = "Новый титул: " + res.reward.item.label;
-      toastAchievement({ title: "Титул!", desc: res.reward.item.label });
-    } else if (res.reward.kind === "board") {
-      text = "Новая доска: " + res.reward.item.label;
-      toastAchievement({ title: "Доска!", desc: res.reward.item.label });
-    }
-    const wrap = document.createElement("div");
-    wrap.className = "chest-modal";
-    wrap.innerHTML =
-      '<div class="chest-card"><div class="big">🧰</div><h2>Сундук!</h2><p>' +
-      text +
-      '</p><button type="button" class="btn btn-play-hero" id="chest-ok">Ура</button></div>';
-    document.body.appendChild(wrap);
-    confettiBurst();
-    ChessExtras.speak(text);
-    wrap.querySelector("#chest-ok").addEventListener("click", () => {
-      wrap.remove();
-      refreshHomeMeta();
-    });
-  }
-
-  function showMemory() {
-    hideAllScreens();
-    setLobbyLayout(false);
-    if (memoryScreen) memoryScreen.hidden = false;
-    startMemoryGame();
-  }
-
-  function startMemoryGame() {
-    const grid = document.getElementById("memory-grid");
-    const status = document.getElementById("memory-status");
-    if (!grid) return;
-    const deck = ChessFun.memoryDeck();
-    memoryState = {
-      deck,
-      open: [],
-      locked: false,
-      left: deck.length / 2,
-      moves: 0,
-    };
-    grid.innerHTML = "";
-    if (status) status.textContent = "Найди все пары фигур";
-    deck.forEach((card, index) => {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "memory-card";
-      btn.textContent = "❓";
-      btn.addEventListener("click", () => onMemoryFlip(index, btn));
-      grid.appendChild(btn);
-    });
-  }
-
-  function onMemoryFlip(index, btn) {
-    if (!memoryState || memoryState.locked) return;
-    const card = memoryState.deck[index];
-    if (!card || card.done || memoryState.open.some((o) => o.index === index)) return;
-    btn.textContent = card.face;
-    btn.classList.add("is-open");
-    memoryState.open.push({ index, key: card.key, btn });
-    if (memoryState.open.length < 2) return;
-    memoryState.locked = true;
-    memoryState.moves += 1;
-    const [a, b] = memoryState.open;
-    if (a.key === b.key) {
-      memoryState.deck[a.index].done = true;
-      memoryState.deck[b.index].done = true;
-      a.btn.classList.add("is-done");
-      b.btn.classList.add("is-done");
-      a.btn.disabled = true;
-      b.btn.disabled = true;
-      memoryState.open = [];
-      memoryState.locked = false;
-      memoryState.left -= 1;
-      ChessSfx.play("check");
-      if (memoryState.left <= 0) {
-        const ev = ChessFun.getDailyEvent();
-        const mult = ev && ev.kind === "memory_xp" ? ev.value : 1;
-        grantXp(Math.round(35 * mult));
-        ChessFun.unlockTitle("memory");
-        toastAchievement(ChessExtras.unlockAchievement("memory"));
-        const status = document.getElementById("memory-status");
-        if (status) status.textContent = "Победа! Ходов: " + memoryState.moves;
-        ChessExtras.speak("Все пары найдены!");
-        confettiBurst();
-      }
-      return;
-    }
-    setTimeout(() => {
-      a.btn.textContent = "❓";
-      b.btn.textContent = "❓";
-      a.btn.classList.remove("is-open");
-      b.btn.classList.remove("is-open");
-      memoryState.open = [];
-      memoryState.locked = false;
-    }, 650);
-  }
-
-  function showCampaign() {
-    clearBotTimer();
-    stopClockTicker();
-    stopArcadeTimer();
-    clock = null;
-    hideAllScreens();
-    setLobbyLayout(false);
-    if (campaignScreen) campaignScreen.hidden = false;
-    buildCampaignList();
-  }
-
-  function buildCampaignList() {
-    const list = document.getElementById("campaign-list");
-    if (!list) return;
-    list.innerHTML = "";
-    ChessExtras.listCampaign().forEach((stage, i) => {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "campaign-item" + (stage.cleared ? " is-done" : "");
-      btn.disabled = stage.locked;
-      btn.innerHTML =
-        "<strong>" +
-        (i + 1) +
-        ". " +
-        stage.title +
-        (stage.cleared ? " ✓" : "") +
-        "</strong><small>" +
-        (stage.locked ? "Сначала пройди предыдущий этап" : stage.blurb) +
-        " · +" +
-        stage.xp +
-        " XP</small>";
-      if (!stage.locked) {
-        btn.addEventListener("click", () => startCampaignStage(stage));
-      }
-      list.appendChild(btn);
-    });
-  }
-
-  function startCampaignStage(stage) {
-    campaignStage = stage;
-    if (stage.type === "bot") {
-      difficulty = stage.level;
-      syncLevelUI();
-      startGame("bot", { myColor: "w", timeControlId: "off", campaign: stage });
-      return;
-    }
-    if (stage.type === "boss") {
-      startBossFight(stage.bossId);
-      campaignStage = stage;
-      return;
-    }
-    if (stage.type === "mate") {
-      lastPuzzleKind = "mate";
-      const p = ChessExtras.getMatePuzzle(0);
-      startGame("puzzle", {
-        fen: p.fen,
-        puzzle: { goodTo: p.goodTo, goal: p.goal, kind: "mate" },
-        myColor: "w",
-        timeControlId: "off",
-        campaign: stage,
-      });
-      return;
-    }
-    if (stage.type === "fork") {
-      lastPuzzleKind = "fork";
-      const p = ChessExtras.getForkPuzzle();
-      startGame("puzzle", {
-        fen: p.fen,
-        puzzle: { goodTo: p.goodTo, goal: p.goal, kind: "fork" },
-        myColor: "w",
-        timeControlId: "off",
-        campaign: stage,
-      });
-    }
-  }
-
-  function showArcadeLobby() {
-    clearBotTimer();
-    stopClockTicker();
-    stopArcadeTimer();
-    clock = null;
-    hideAllScreens();
-    setLobbyLayout(false);
-    if (arcadeScreen) arcadeScreen.hidden = false;
-    refreshHomeMeta();
-  }
-
-  function showWheel() {
-    clearBotTimer();
-    stopClockTicker();
-    hideAllScreens();
-    setLobbyLayout(false);
-    if (wheelScreen) wheelScreen.hidden = false;
-    const hint = document.getElementById("wheel-hint");
-    const spinBtn = document.getElementById("btn-wheel-spin");
-    const result = document.getElementById("wheel-result");
-    const can = ChessExtras.canSpinWheel();
-    if (hint) {
-      hint.textContent = can
-        ? "Бесплатно 1 раз в день — крутани!"
-        : "Уже крутили сегодня. Завтра будет новое!";
-    }
-    if (spinBtn) spinBtn.disabled = !can;
-    if (result) result.textContent = "";
-    const stage = document.getElementById("wheel-stage");
-    if (stage) stage.style.transform = "rotate(0deg)";
-  }
-
-  function stopArcadeTimer() {
-    if (arcade && arcade.timer) {
-      clearInterval(arcade.timer);
-      arcade.timer = null;
-    }
-  }
-
-  function syncArcadeHud() {
-    const hud = document.getElementById("arcade-hud");
-    const t = document.getElementById("arcade-time");
-    const s = document.getElementById("arcade-score");
-    if (!hud) return;
-    if (!arcade) {
-      hud.hidden = true;
-      return;
-    }
-    hud.hidden = false;
-    if (t) t.textContent = String(Math.max(0, arcade.left));
-    if (s) s.textContent = String(arcade.score);
-  }
-
-  function endArcade() {
-    if (!arcade) return;
-    stopArcadeTimer();
-    const score = arcade.score;
-    const best = ChessExtras.setArcadeBest(score);
-    gameOver = true;
-    arcade = null;
-    syncArcadeHud();
-    grantXp(15 + score * 2);
-    ChessExtras.progressDailyQuest("arcade");
-    if (score >= 50) toastAchievement(ChessExtras.unlockAchievement("arcade50"));
-    ChessCelebrate.showCelebration({
-      title: "Аркада: " + score + " очков!",
-      subtitle: "Рекорд: " + best,
-      shareText: ChessExtras.shareText({
-        title: "Набрал " + score + " в шахматной аркаде Арсения!",
-      }),
-    });
-    showRematchButton(true);
-    statusEl.textContent = "Время! Счёт: " + score;
-  }
-
-  function loadNextArcadePuzzle() {
-    const list = ChessExtras.listMatePuzzles();
-    const p = list[Math.floor(Math.random() * list.length)];
-    puzzleMode = { goodTo: p.goodTo, goal: p.goal, kind: "mate", arcade: true };
-    game = ChessGame.createGame(p.fen);
-    gameLog = [];
-    lastMove = null;
-    mateEffect = null;
-    clearSelection();
-    gameOver = false;
-    busy = false;
-    renderBoard();
-    renderMoveLog();
-    statusEl.textContent = p.goal;
-  }
-
-  function startArcadeRun() {
-    campaignStage = null;
-    activeBoss = null;
-    arcadeMode = true;
-    stopArcadeTimer();
-    arcade = { score: 0, left: 60, timer: null };
-    playMode = "puzzle";
-    vsBot = false;
-    myColor = "w";
-    powers = { freeze: false, golden: false, fanfare: false };
-    startClock("off");
-    showBoard();
-    syncPowerBar();
-    syncArcadeHud();
-    loadNextArcadePuzzle();
-    arcade.timer = setInterval(() => {
-      if (!arcade) return;
-      arcade.left -= 1;
-      syncArcadeHud();
-      if (arcade.left <= 0) endArcade();
-    }, 1000);
-    ChessExtras.speak("Аркада! Шестьдесят секунд.");
-  }
-
-  function onWheelSpin() {
-    if (!ChessExtras.canSpinWheel()) return;
-    const stage = document.getElementById("wheel-stage");
-    const spinBtn = document.getElementById("btn-wheel-spin");
-    const resultEl = document.getElementById("wheel-result");
-    if (spinBtn) spinBtn.disabled = true;
-    const turns = 4 + Math.floor(Math.random() * 3);
-    const angle = turns * 360 + Math.floor(Math.random() * 360);
-    if (stage) stage.style.transform = "rotate(" + angle + "deg)";
-    setTimeout(() => {
-      const res = ChessExtras.spinWheel();
-      if (!res) return;
-      toastAchievement(ChessExtras.unlockAchievement("wheel"));
-      if (res.prize.kind === "powers") {
-        bonusPowerRefill = true;
-        powers = { freeze: true, golden: true, fanfare: true };
-      }
-      if (res.xpResult && res.xpResult.leveled) {
-        if (res.xpResult.level >= 5) {
-          toastAchievement(ChessExtras.unlockAchievement("level5"));
-        }
-        if (res.xpResult.level >= 10) {
-          toastAchievement(ChessExtras.unlockAchievement("level10"));
-        }
-      }
-      if (resultEl) resultEl.textContent = "Приз: " + res.prize.label + "!";
-      ChessExtras.speak("Приз: " + res.prize.label);
-      confettiBurst();
-      refreshHomeMeta();
-      const hint = document.getElementById("wheel-hint");
-      if (hint) hint.textContent = "Уже крутили сегодня. Завтра будет новое!";
-    }, 2500);
-  }
-
-  function showBosses() {
-    clearBotTimer();
-    stopClockTicker();
-    clock = null;
-    hideAllScreens();
-    setLobbyLayout(false);
-    if (bossesScreen) bossesScreen.hidden = false;
-    buildBossGrid();
-  }
-
-  function buildBossGrid() {
-    const grid = document.getElementById("boss-grid");
-    if (!grid || grid.dataset.ready === "1") return;
-    grid.dataset.ready = "1";
-    ChessExtras.BOSSES.forEach((boss) => {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "boss-card";
-      btn.style.boxShadow = "inset 0 0 0 1px " + boss.accent + "55";
-      btn.innerHTML =
-        '<span class="boss-emoji" aria-hidden="true">' +
-        boss.emoji +
-        "</span><h3>" +
-        boss.name +
-        '</h3><span class="boss-meta">ур. ' +
-        boss.level +
-        "</span><p>" +
-        boss.blurb +
-        "</p>";
-      btn.addEventListener("click", () => startBossFight(boss.id));
-      grid.appendChild(btn);
-    });
-  }
-
-  function showBossIntro(boss) {
-    return new Promise((resolve) => {
-      const wrap = document.createElement("div");
-      wrap.className = "boss-intro";
-      wrap.innerHTML =
-        '<div class="boss-intro-card"><div class="boss-emoji">' +
-        boss.emoji +
-        "</div><h2>" +
-        boss.name +
-        "</h2><p>" +
-        boss.intro +
-        '</p><button type="button" class="btn btn-play-hero" id="boss-intro-go">В бой!</button></div>';
-      document.body.appendChild(wrap);
-      ChessExtras.speak(boss.name + ". " + boss.intro);
-      const go = wrap.querySelector("#boss-intro-go");
-      const done = () => {
-        wrap.remove();
-        resolve();
-      };
-      go.addEventListener("click", done);
-      setTimeout(done, 5000);
-    });
-  }
-
-  async function startBossFight(bossId) {
-    const keptCampaign = campaignStage;
-    const boss = ChessExtras.getBoss(bossId);
-    activeBoss = boss;
-    difficulty = boss.level;
-    syncLevelUI();
-    await showBossIntro(boss);
-    campaignStage = keptCampaign;
-    startGame("bot", {
-      myColor: "w",
-      timeControlId: "off",
-      boss: boss,
-      campaign: keptCampaign || undefined,
-    });
-    statusEl.textContent = boss.emoji + " " + boss.name + " · ур. " + boss.level;
-  }
-
-  function syncPowerBar() {
-    const bar = document.getElementById("power-bar");
-    if (!bar) return;
-    const show = playMode === "bot" && !analyzeMode;
-    bar.hidden = !show;
-    ["freeze", "golden", "fanfare"].forEach((id) => {
-      const btn = document.getElementById("power-" + id);
-      if (btn) btn.disabled = !powers[id];
-    });
-  }
-
-  function showComboFloat(n) {
-    const el = document.createElement("div");
-    el.className = "combo-float";
-    el.textContent = "КОМБО x" + n + "!";
-    document.body.appendChild(el);
-    setTimeout(() => el.remove(), 900);
-  }
-
-  function confettiBurst() {
-    for (let i = 0; i < 14; i++) {
-      const flake = document.createElement("span");
-      flake.className = "emoji-float";
-      flake.textContent = ["🎆", "✨", "❄", "⭐", "🎉"][i % 5];
-      flake.style.left = 20 + Math.random() * 60 + "%";
-      flake.style.top = 30 + Math.random() * 40 + "%";
-      flake.style.fontSize = 1.2 + Math.random() * 1.6 + "rem";
-      document.body.appendChild(flake);
-      setTimeout(() => flake.remove(), 1100);
-    }
-  }
-
-  async function usePower(id) {
-    if (!powers[id] || playMode !== "bot" || gameOver || analyzeMode || busy) return;
-    if (id === "freeze") {
-      powers.freeze = false;
-      freezeNextBot = true;
-      statusEl.textContent = "❄️ Заморозка! Бот замедлен и ослаблен";
-      ChessExtras.speak("Заморозка! Бот замешкался.");
-      showEmojiBurst("❄️");
-    } else if (id === "golden") {
-      const state = game.getState();
-      if (state.turn !== playerSide()) {
-        statusEl.textContent = "Золотой ход только в свой ход";
-        return;
-      }
-      powers.golden = false;
-      const moves = collectMoves();
-      if (!moves.length) return;
-      const best = ChessBot.pickMove(game, moves, Math.max(difficulty, 6)) || moves[0];
-      statusEl.textContent = "✨ Золотой ход!";
-      ChessExtras.speak("Золотой ход!");
-      showEmojiBurst("✨");
-      syncPowerBar();
-      const result = await performMove(best, state.turn, moves, best.promotion ? "q" : null);
-      if (result && result.ok) scheduleBotMove();
-      return;
-    } else if (id === "fanfare") {
-      powers.fanfare = false;
-      confettiBurst();
-      ChessSfx.play("mate");
-      const line = activeBoss
-        ? activeBoss.taunt
-        : "Ты справишься! Давай ещё один сильный ход.";
-      statusEl.textContent = "🎆 " + line;
-      ChessExtras.speak(line);
-    }
-    syncPowerBar();
-  }
-
   function showHome() {
-    stopClockTicker();
-    stopArcadeTimer();
-    arcade = null;
-    arcadeMode = false;
-    chaosMods = [];
-    treasureSquare = null;
-    clock = null;
     clearBotTimer();
     disconnectNetwork();
-    activeBoss = null;
-    campaignStage = null;
     hideAllScreens();
-    setLobbyLayout(false);
     home.hidden = false;
-    refreshHomeMeta();
   }
 
   function showMode() {
     clearBotTimer();
-    stopClockTicker();
-    clock = null;
     hideAllScreens();
-    setLobbyLayout(false);
     modeScreen.hidden = false;
-    refreshHomeMeta();
   }
 
 
@@ -1685,8 +793,6 @@
 
   function disconnectNetwork() {
     if (network) network.disconnect();
-    stopClockTicker();
-    clock = null;
     myColor = null;
     if (netCodeDisplay) {
       netCodeDisplay.hidden = true;
@@ -1698,7 +804,6 @@
   function showNetwork() {
     clearBotTimer();
     hideAllScreens();
-    setLobbyLayout(false);
     networkScreen.hidden = false;
     setNetStatus("");
     if (netCodeInput) netCodeInput.value = "";
@@ -1710,17 +815,13 @@
 
   function showDifficulty() {
     clearBotTimer();
-    stopClockTicker();
-    clock = null;
     hideAllScreens();
-    setLobbyLayout(false);
     difficultyScreen.hidden = false;
     syncLevelUI();
   }
 
   function showBoard() {
     hideAllScreens();
-    setLobbyLayout(true);
     boardScreen.hidden = false;
     if (boardMeta) boardMeta.hidden = playMode !== "bot";
   }
@@ -1807,9 +908,7 @@
     if (analyzeMode) return "Анализ партии";
     if (state.status === "checkmate") {
       if (playMode === "bot") {
-        return state.turn === playerSide()
-          ? "Мат. Победил бот"
-          : "Мат. Вы победили!";
+        return state.turn === "w" ? "Мат. Победил бот" : "Мат. Вы победили!";
       }
       if (playMode === "network" && myColor) {
         return state.turn === myColor ? "Мат. Поражение" : "Мат. Победа!";
@@ -1819,19 +918,13 @@
     if (state.status === "stalemate") return "Пат — ничья";
 
     if (playMode === "bot") {
-      const mine = state.turn === playerSide();
-      if (busy || !mine) {
+      if (busy || state.turn === "b") {
         return difficulty === 8 ? "Магнус считает…" : "Ход бота…";
       }
       if (state.status === "check") return "Шах! Ваш ход";
       return difficulty === 8
         ? "Ваш ход · Магнус"
         : "Ваш ход · ур. " + difficulty;
-    }
-
-    if (playMode === "puzzle") {
-      if (puzzleMode && puzzleMode.goal) return puzzleMode.goal;
-      return state.status === "check" ? "Шах! Найди ход" : "Найди лучший ход";
     }
 
     if (playMode === "network") {
@@ -1851,7 +944,6 @@
   function setTeacherComment(review) {
     if (!teacherOn && !analyzeMode) return;
     teacherText.innerHTML = "";
-    let speakText = "";
     if (review) {
       const grade = document.createElement("span");
       grade.className = "teacher-grade " + review.grade;
@@ -1859,13 +951,6 @@
       teacherText.appendChild(grade);
       teacherText.appendChild(document.createTextNode(" " + review.text));
       teacherHint.textContent = review.hint || "";
-      speakText = (review.gradeLabel || "") + ". " + (review.text || "");
-      if (review.grade === "good" && /вилк/i.test(review.text || "")) {
-        toastAchievement(ChessExtras.unlockAchievement("fork"));
-      }
-      if (/детск/i.test(review.text || "")) {
-        toastAchievement(ChessExtras.unlockAchievement("scholar"));
-      }
     } else {
       teacherText.textContent = analyzeMode
         ? "Листай ходы — разберу партию."
@@ -1876,67 +961,13 @@
             : "Включено. Оцениваю ходы белых и чёрных на одном экране.";
       teacherHint.textContent = "";
     }
-    if (speakText) ChessExtras.speak(speakText);
-  }
-
-  function toastAchievement(meta) {
-    if (!meta) return;
-    const el = document.createElement("div");
-    el.className = "toast-ach";
-    el.textContent = "🏆 " + meta.title;
-    document.body.appendChild(el);
-    setTimeout(() => el.remove(), 2600);
-    refreshExtrasPanel();
-  }
-
-  function renderMoveLog() {
-    const logEl = document.getElementById("move-log");
-    if (!logEl) return;
-    const lines = [];
-    for (let i = 0; i < gameLog.length; i += 2) {
-      const n = Math.floor(i / 2) + 1;
-      const w = gameLog[i] ? moveLabel(gameLog[i], i).replace(/^\d+\.?\s*/, "") : "";
-      const b = gameLog[i + 1]
-        ? moveLabel(gameLog[i + 1], i + 1).replace(/^\d+\.+\s*/, "")
-        : "";
-      lines.push(n + ". " + w + (b ? "  " + b : ""));
-    }
-    logEl.textContent = lines.length ? lines.join("\n") : "Ходов пока нет";
-  }
-
-  function isChaosFogged(piece, r, c, state) {
-    if (!chaosHas("fog") || !piece) return false;
-    const mine = playerSide() || "w";
-    if (piece.color === mine) return false;
-    if (piece.type === "k" && state.status === "check") return false;
-    if (
-      lastMove &&
-      ((lastMove.to.r === r && lastMove.to.c === c) ||
-        (lastMove.from.r === r && lastMove.from.c === c))
-    ) {
-      return false;
-    }
-    for (let dr = -1; dr <= 1; dr++) {
-      for (let dc = -1; dc <= 1; dc++) {
-        if (!dr && !dc) continue;
-        const rr = r + dr;
-        const cc = c + dc;
-        if (rr < 0 || rr > 7 || cc < 0 || cc > 7) continue;
-        const n = state.board[rr][cc];
-        if (n && n.color === mine) return false;
-      }
-    }
-    return true;
   }
 
   function renderBoard() {
     const state = game.getState();
-    if (!(arcade && puzzleMode && puzzleMode.arcade)) {
-      statusEl.textContent = statusText(state);
-    }
+    statusEl.textContent = statusText(state);
     boardEl.replaceChildren();
     boardEl.classList.toggle("flipped", boardFlipped());
-    applyBoardSkin();
 
     const targetKeys = new Set(
       legalTargets.map((m) => m.to.r + "," + m.to.c)
@@ -1969,14 +1000,6 @@
           classes.push("movable");
           if (piece) classes.push("has-piece");
         }
-        if (
-          treasureSquare &&
-          !treasureClaimed &&
-          treasureSquare.r === r &&
-          treasureSquare.c === c
-        ) {
-          classes.push("is-treasure");
-        }
 
         square.className = classes.join(" ");
         square.setAttribute("role", "gridcell");
@@ -1987,16 +1010,6 @@
           const span = document.createElement("span");
           span.className = "piece " + (piece.color === "w" ? "white" : "black");
           fillPieceVisual(span, piece, piece.color);
-          if (isChaosFogged(piece, r, c, state)) {
-            span.classList.add("is-fogged");
-          }
-          if (
-            state.status === "check" &&
-            piece.type === "k" &&
-            piece.color === state.turn
-          ) {
-            span.classList.add("in-check");
-          }
           if (
             mateEffect &&
             piece.type === "k" &&
@@ -2306,62 +1319,8 @@
     if (!analyzeMode) {
       recordMove(move, side, piece, promotionType);
       reviewAndShow(before, move, side, alts);
-      renderMoveLog();
     }
     renderBoard();
-
-    if (captured) ChessSfx.play("capture");
-    else ChessSfx.play("move");
-    if (result.status === "check") ChessSfx.play("check");
-    onMoveClock(side);
-
-    if (!analyzeMode && side === playerSide()) {
-      if (captured) {
-        captureCombo += 1;
-        if (captureCombo >= 2) {
-          showComboFloat(captureCombo);
-          ChessSfx.play("check");
-          if (captureCombo === 2) {
-            const q = ChessExtras.progressDailyQuest("combo");
-            if (q && q.done) toastAchievement({ title: "Квест дня!", desc: q.title });
-          }
-          if (captureCombo >= 3) {
-            toastAchievement(ChessExtras.unlockAchievement("combo3"));
-          }
-        }
-      } else {
-        captureCombo = 0;
-      }
-    } else if (!analyzeMode && side !== playerSide()) {
-      captureCombo = 0;
-    }
-
-    if (activeBoss && side === botSide() && Math.random() < 0.28) {
-      statusEl.textContent = activeBoss.emoji + " " + activeBoss.taunt;
-    }
-    if (chaosHas("jester") && side === botSide() && Math.random() < 0.35) {
-      const jokes = [
-        "🃏 Упс, а так можно было?",
-        "🃏 Я перепутал коня с ёлкой!",
-        "🃏 Хаос одобряет этот ход!",
-      ];
-      statusEl.textContent = jokes[Math.floor(Math.random() * jokes.length)];
-    }
-    if (
-      !analyzeMode &&
-      side === playerSide() &&
-      treasureSquare &&
-      !treasureClaimed &&
-      move.to.r === treasureSquare.r &&
-      move.to.c === treasureSquare.c
-    ) {
-      treasureClaimed = true;
-      grantXp(40);
-      confettiBurst();
-      showEmojiBurst("💎");
-      ChessExtras.speak("Клад найден!");
-      statusEl.textContent = "💎 Клад! +40 XP";
-    }
 
     if (
       playMode === "network" &&
@@ -2372,59 +1331,13 @@
       network.sendMove(move, promotionType);
     }
 
-    if (puzzleMode && puzzleMode.goodTo) {
-      const hit = puzzleMode.goodTo.some(
-        (t) => t.r === move.to.r && t.c === move.to.c
-      );
-      if (hit) {
-        if (arcade && puzzleMode.arcade) {
-          arcade.score += 10;
-          syncArcadeHud();
-          ChessSfx.play("mate");
-          showComboFloat(Math.floor(arcade.score / 10));
-          statusEl.textContent = "Ещё! +10";
-          busy = false;
-          loadNextArcadePuzzle();
-          return result;
-        }
-        statusEl.textContent = "Верно! Задание выполнено.";
-        ChessExtras.speak("Отлично! Задание выполнено.");
-        if (puzzleMode.kind === "mate") {
-          toastAchievement(ChessExtras.unlockAchievement("mate1"));
-          const q = ChessExtras.progressDailyQuest("mate");
-          if (q && q.done) toastAchievement({ title: "Квест дня!", desc: q.title });
-          grantXp(22);
-        } else {
-          toastAchievement(ChessExtras.unlockAchievement("fork"));
-          grantXp(18);
-        }
-        if (
-          campaignStage &&
-          (campaignStage.type === "mate" || campaignStage.type === "fork")
-        ) {
-          completeCampaignStage(campaignStage);
-        }
-        puzzleMode = null;
-        gameOver = true;
-        showRematchButton(true);
-      } else if (puzzleMode.kind === "mate" && !(arcade && puzzleMode.arcade)) {
-        statusEl.textContent = "Не мат. Попробуй другой ход (Отменить).";
-        ChessExtras.speak("Не мат. Попробуй другой ход.");
-      }
-    }
-
     if (result.status === "checkmate") {
       const loser = game.getState().turn;
-      gameOver = true;
-      ChessSfx.play("mate");
       await animateCheckmateDefeat(loser);
       await handleGameEnd("mate", loser);
-      showRematchButton(true);
       syncAnalyzeButton();
     } else if (result.status === "stalemate") {
-      gameOver = true;
       await handleGameEnd("draw");
-      showRematchButton(true);
       syncAnalyzeButton();
     }
 
@@ -2433,103 +1346,12 @@
     return result;
   }
 
-  function showRematchButton(show) {
-    const btn = document.getElementById("btn-rematch");
-    if (btn) btn.hidden = !show;
-  }
-
-  function stopClockTicker() {
-    if (clockTimer) {
-      clearInterval(clockTimer);
-      clockTimer = null;
-    }
-  }
-
-  function renderClocks() {
-    const bar = document.getElementById("clock-bar");
-    const elW = document.getElementById("clock-w");
-    const elB = document.getElementById("clock-b");
-    if (!bar || !elW || !elB) return;
-    if (!clock) {
-      bar.hidden = true;
-      return;
-    }
-    bar.hidden = false;
-    elW.textContent = ChessExtras.formatClock(clock.w);
-    elB.textContent = ChessExtras.formatClock(clock.b);
-    elW.classList.toggle("is-active", clock.active === "w");
-    elB.classList.toggle("is-active", clock.active === "b");
-    elW.classList.toggle("is-low", clock.w <= 20000);
-    elB.classList.toggle("is-low", clock.b <= 20000);
-  }
-
-  function tickClock() {
-    if (!clock || gameOver || analyzeMode) return;
-    const now = Date.now();
-    const dt = now - clock.lastTick;
-    clock.lastTick = now;
-    if (!clock.active) return;
-    clock[clock.active] -= dt;
-    if (clock[clock.active] <= 0) {
-      clock[clock.active] = 0;
-      renderClocks();
-      const loser = clock.active;
-      gameOver = true;
-      stopClockTicker();
-      statusEl.textContent =
-        loser === "w" ? "Время белых вышло" : "Время чёрных вышло";
-      ChessSfx.play("mate");
-      handleGameEnd("mate", loser);
-      showRematchButton(true);
-      renderBoard();
-      return;
-    }
-    renderClocks();
-  }
-
-  function startClock(tcId) {
-    stopClockTicker();
-    const tc = ChessExtras.getTimeControl(tcId || timeControlId);
-    if (!tc || !tc.base) {
-      clock = null;
-      renderClocks();
-      return;
-    }
-    const ms = tc.base * 1000;
-    clock = {
-      w: ms,
-      b: ms,
-      base: tc.base,
-      inc: tc.inc,
-      active: "w",
-      lastTick: Date.now(),
-    };
-    renderClocks();
-    clockTimer = setInterval(tickClock, 200);
-  }
-
-  function onMoveClock(sideMoved) {
-    if (!clock || gameOver) return;
-    if (clock.inc > 0) clock[sideMoved] += clock.inc * 1000;
-    const state = game.getState();
-    if (state.status === "checkmate" || state.status === "stalemate") {
-      clock.active = null;
-      stopClockTicker();
-      renderClocks();
-      return;
-    }
-    clock.active = state.turn;
-    clock.lastTick = Date.now();
-    renderClocks();
-  }
-
   function scheduleBotMove() {
     if (!vsBot || analyzeMode) return;
     clearBotTimer();
     const state = game.getState();
-    const bot = botSide();
     if (
-      state.turn !== bot ||
+      state.turn !== "b" ||
       state.status === "checkmate" ||
       state.status === "stalemate"
     ) {
@@ -2541,20 +1363,11 @@
     busy = true;
     renderBoard();
 
-    const frozen = freezeNextBot;
-    if (frozen) freezeNextBot = false;
-    // пауза «думает», чтобы ход не выглядел мгновенным
-    let thinkMs =
-      difficulty === 8
-        ? 1100 + Math.floor(Math.random() * 700)
-        : 650 + difficulty * 90 + Math.floor(Math.random() * 450);
-    if (frozen) thinkMs += 2200;
-    let botLevel = frozen ? 1 : difficulty;
-    if (chaosHas("jester") && Math.random() < 0.45) botLevel = 1;
+    const thinkMs = difficulty === 8 ? 900 : 220 + difficulty * 70;
     botTimer = setTimeout(async () => {
       botTimer = null;
       const now = game.getState();
-      if (now.turn !== bot) {
+      if (now.turn !== "b") {
         busy = false;
         renderBoard();
         return;
@@ -2567,23 +1380,18 @@
         return;
       }
 
-      const choice = ChessBot.pickMove(game, moves, botLevel);
-      await performMove(choice, bot, moves, choice.promotion ? "q" : null);
+      const choice = ChessBot.pickMove(game, moves, difficulty);
+      await performMove(choice, "b", moves, choice.promotion ? "q" : null);
     }, thinkMs);
   }
 
   async function onSquareClick(event) {
-    if (!game || busy || analyzeMode || gameOver) return;
+    if (!game || busy || analyzeMode) return;
 
     const state = game.getState();
     if (state.status === "checkmate" || state.status === "stalemate") return;
 
-    if (
-      (playMode === "bot" || playMode === "puzzle") &&
-      state.turn !== playerSide()
-    ) {
-      return;
-    }
+    if (playMode === "bot" && state.turn !== "w") return;
     if (playMode === "network" && myColor && state.turn !== myColor) return;
 
     const turn = state.turn;
@@ -2605,7 +1413,6 @@
       if (playMode === "network" && myColor && piece.color !== myColor) return;
       selected = { r, c };
       legalTargets = game.movesFrom(r, c);
-      ChessSfx.play("select");
       renderBoard();
       return;
     }
@@ -2624,24 +1431,12 @@
 
   function startGame(mode, options) {
     clearBotTimer();
-    stopClockTicker();
     if (analyzeMode) exitAnalyze();
     hidePromotion();
     playMode = mode;
     vsBot = mode === "bot";
-    if (mode === "bot") {
-      myColor =
-        options && options.myColor
-          ? options.myColor
-          : preferredColor === "b"
-            ? "b"
-            : "w";
-    } else {
-      myColor = options && options.myColor ? options.myColor : null;
-    }
-    customFen = options && options.fen ? options.fen : null;
-    puzzleMode = options && options.puzzle ? options.puzzle : null;
-    game = ChessGame.createGame(customFen || ChessGame.START_FEN);
+    myColor = options && options.myColor ? options.myColor : null;
+    game = ChessGame.createGame();
     gameLog = [];
     analyzeReviews = [];
     analyzeIndex = -1;
@@ -2649,151 +1444,12 @@
     lastMove = null;
     mateEffect = null;
     busy = false;
-    gameOver = false;
-    rematchPending = false;
-    hintUsed = false;
-    usedHintThisGame = false;
-    captureCombo = 0;
-    freezeNextBot = false;
-    powers = { freeze: true, golden: true, fanfare: true };
-    if (options && options.boss) activeBoss = options.boss;
-    else if (!(options && options.rematchBoss)) activeBoss = null;
-    if (options && options.campaign) campaignStage = options.campaign;
-    else if (!(options && options.rematchBoss)) campaignStage = null;
-    if (!(arcade && playMode === "puzzle")) {
-      stopArcadeTimer();
-      if (!(options && options.keepArcade)) arcade = null;
-    }
-    if (!(options && options.chaos)) {
-      chaosMods = [];
-      treasureSquare = null;
-      treasureClaimed = false;
-    }
-    if (bonusPowerRefill) {
-      powers = { freeze: true, golden: true, fanfare: true };
-      bonusPowerRefill = false;
-    }
-
-    showRematchButton(false);
     if (levelMeta) levelMeta.hidden = mode !== "bot";
     if (analyzeBar) analyzeBar.hidden = true;
-    const btnUndo = document.getElementById("btn-undo");
-    if (btnUndo) btnUndo.hidden = mode === "network";
-    const netChat = document.getElementById("net-chat");
-    if (netChat) netChat.hidden = mode !== "network";
-    const chatLog = document.getElementById("chat-log");
-    if (chatLog) chatLog.textContent = "";
-    const tc =
-      options && options.timeControlId != null
-        ? options.timeControlId
-        : mode === "puzzle"
-          ? "off"
-          : timeControlId;
-    startClock(tc);
     syncAnalyzeButton();
-    syncPowerBar();
-    syncArcadeHud();
-    syncChaosBanner();
     renderBoard();
-    renderMoveLog();
     showBoard();
     if (teacherOn) setTeacherComment(null);
-    if (mode === "network") toastAchievement(ChessExtras.unlockAchievement("network"));
-    if (mode === "bot" && difficulty === 8 && !activeBoss) {
-      toastAchievement(ChessExtras.unlockAchievement("magnus"));
-    }
-    if (options && options.daily) {
-      toastAchievement(ChessExtras.unlockAchievement("daily"));
-    }
-    if (puzzleMode && puzzleMode.goal) {
-      statusEl.textContent = puzzleMode.goal;
-      ChessExtras.speak(puzzleMode.goal);
-    }
-    if (activeBoss) {
-      statusEl.textContent =
-        activeBoss.emoji + " " + activeBoss.name + " · ур. " + activeBoss.level;
-    }
-    if (mode === "bot" && myColor === "b") {
-      scheduleBotMove();
-    }
-  }
-
-  function undoMove() {
-    if (!game || analyzeMode || gameOver) return;
-    if (playMode === "network") return;
-    if (!game.historyLength()) return;
-    clearBotTimer();
-    busy = false;
-    hidePromotion();
-    const steps =
-      playMode === "bot" && gameLog.length >= 2 && gameLog[gameLog.length - 1].side === botSide()
-        ? 2
-        : 1;
-    for (let i = 0; i < steps; i++) {
-      if (!game.undo()) break;
-      gameLog.pop();
-      analyzeReviews.pop();
-    }
-    lastMove = gameLog.length
-      ? {
-          from: { ...gameLog[gameLog.length - 1].from },
-          to: { ...gameLog[gameLog.length - 1].to },
-        }
-      : null;
-    mateEffect = null;
-    clearSelection();
-    if (clock && clock.inc >= 0) {
-      // после отмены просто продолжаем активные часы текущего хода
-      clock.active = game.getState().turn;
-      clock.lastTick = Date.now();
-    }
-    syncAnalyzeButton();
-    renderMoveLog();
-    renderBoard();
-    renderClocks();
-    statusEl.textContent = "Ход отменён";
-  }
-
-  function exportPgn() {
-    if (!gameLog.length) {
-      statusEl.textContent = "Пока нет ходов для PGN";
-      return;
-    }
-    let result = "*";
-    if (gameOver) {
-      const st = game && game.getState();
-      if (st && st.status === "checkmate") {
-        result = st.turn === "w" ? "0-1" : "1-0";
-      } else if (st && st.status === "stalemate") {
-        result = "1/2-1/2";
-      }
-    }
-    const pgn = ChessExtras.movesToPgn(gameLog, {
-      event: playMode === "network" ? "Сеть" : playMode === "bot" ? "Бот" : "Партия",
-      white: playMode === "bot" && myColor === "b" ? "Бот" : "Игрок",
-      black: playMode === "bot" && myColor === "b" ? "Игрок" : playMode === "bot" ? "Бот" : "Игрок 2",
-      result,
-    });
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(pgn).then(
-        () => {
-          statusEl.textContent = "PGN скопирован";
-        },
-        () => {
-          window.prompt("Скопируй PGN:", pgn);
-        }
-      );
-    } else {
-      window.prompt("Скопируй PGN:", pgn);
-    }
-  }
-
-  function showEmojiBurst(emoji) {
-    const el = document.createElement("div");
-    el.className = "emoji-float";
-    el.textContent = emoji;
-    document.body.appendChild(el);
-    setTimeout(() => el.remove(), 1100);
   }
 
   async function onNetworkMove(data) {
@@ -2819,15 +1475,6 @@
     }
   }
 
-  function appendChatLine(who, text) {
-    const log = document.getElementById("chat-log");
-    if (!log) return;
-    const line = document.createElement("div");
-    line.textContent = who + ": " + text;
-    log.appendChild(line);
-    log.scrollTop = log.scrollHeight;
-  }
-
   function setupNetworkHandlers() {
     network.on("status", (text) => setNetStatus(text, false));
     network.on("error", (text) => setNetStatus(text, true));
@@ -2838,50 +1485,10 @@
     });
     network.on("connected", ({ myColor: color }) => {
       setNetStatus("Друг подключился! Начинаем…", false);
-      startGame("network", { myColor: color, timeControlId });
+      startGame("network", { myColor: color });
     });
     network.on("move", (data) => {
       onNetworkMove(data);
-    });
-    network.on("chat", ({ text }) => {
-      appendChatLine("Друг", text);
-    });
-    network.on("react", ({ emoji }) => {
-      showEmojiBurst(emoji);
-      appendChatLine("Друг", emoji);
-    });
-    network.on("resign", () => {
-      if (gameOver) return;
-      gameOver = true;
-      statusEl.textContent = "Соперник сдался. Ты победил!";
-      ChessExtras.speak("Соперник сдался. Ты победил!");
-      handleGameEnd("mate", myColor === "w" ? "b" : "w");
-      showRematchButton(true);
-    });
-    network.on("drawOffer", () => {
-      const ok = window.confirm("Соперник предлагает ничью. Принять?");
-      network.sendDrawReply(!!ok);
-      if (ok) {
-        gameOver = true;
-        statusEl.textContent = "Ничья по соглашению";
-        handleGameEnd("draw");
-        showRematchButton(true);
-      }
-    });
-    network.on("drawReply", ({ accepted }) => {
-      if (accepted) {
-        gameOver = true;
-        statusEl.textContent = "Ничья по соглашению";
-        handleGameEnd("draw");
-        showRematchButton(true);
-      } else {
-        statusEl.textContent = "Соперник отклонил ничью";
-      }
-    });
-    network.on("rematch", () => {
-      rematchPending = true;
-      statusEl.textContent = "Соперник хочет реванш!";
-      showRematchButton(true);
     });
     network.on("closed", () => {
       if (playMode === "network" && !boardScreen.hidden) {
@@ -2891,360 +1498,48 @@
     });
   }
 
-  function refreshExtrasPanel() {
-    const season = ChessExtras.getSeasonTheme();
-    ["season-classic", "season-halloween", "season-summer"].forEach((cls) =>
-      document.body.classList.remove(cls)
-    );
-    if (season.bodyClass) document.body.classList.add(season.bodyClass);
-
-    const seasonSelect = document.getElementById("season-select");
-    if (seasonSelect) {
-      if (!seasonSelect.dataset.ready) {
-        seasonSelect.dataset.ready = "1";
-        ChessExtras.SEASONS.forEach((s) => {
-          const opt = document.createElement("option");
-          opt.value = s.id;
-          opt.textContent = s.label;
-          seasonSelect.appendChild(opt);
-        });
-        seasonSelect.addEventListener("change", () => {
-          ChessExtras.setSeason(seasonSelect.value);
-          refreshExtrasPanel();
-        });
-      }
-      seasonSelect.value = season.id;
-    }
-
-    const rating = ChessExtras.getRating();
-    const ratingEl = document.getElementById("rating-text");
-    if (ratingEl) {
-      ratingEl.textContent =
-        rating.name +
-        " · Elo " +
-        rating.elo +
-        " · " +
-        rating.wins +
-        "П / " +
-        rating.losses +
-        "Пр / " +
-        rating.draws +
-        "Н";
-    }
-    const ratingName = document.getElementById("rating-name");
-    if (ratingName && ratingName.value !== rating.name) {
-      ratingName.placeholder = rating.name;
-    }
-
-    const voiceBtn = document.getElementById("voice-toggle");
-    if (voiceBtn) {
-      voiceBtn.textContent = ChessExtras.isVoiceOn()
-        ? "Голос: вкл"
-        : "Голос: выкл";
-    }
-
-    const list = document.getElementById("achievements-list");
-    if (list) {
-      list.innerHTML = "";
-      ChessExtras.listAchievements().forEach((a) => {
-        const li = document.createElement("li");
-        li.textContent = (a.unlocked ? "✓ " : "○ ") + a.title;
-        if (!a.unlocked) li.style.opacity = "0.55";
-        list.appendChild(li);
-      });
-    }
-
-    const cards = document.getElementById("piece-cards");
-    const cardText = document.getElementById("piece-card-text");
-    if (cards && !cards.dataset.ready) {
-      cards.dataset.ready = "1";
-      ChessExtras.PIECE_CARDS.forEach((card) => {
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "piece-card-btn";
-        btn.textContent = card.title;
-        btn.addEventListener("click", () => {
-          if (cardText) cardText.textContent = card.title + ": " + card.text;
-          teacherOn = true;
-          teacherPanel.hidden = false;
-          btnTeacher.setAttribute("aria-pressed", "true");
-          teacherText.textContent = card.title + ": " + card.text;
-          teacherHint.textContent = "";
-          ChessExtras.speak(card.title + ". " + card.text);
-        });
-        cards.appendChild(btn);
-      });
-    }
-  }
-
-  function showHint() {
-    if (!game || gameOver) return;
-    const state = game.getState();
-    if (playMode === "network" && myColor && state.turn !== myColor) return;
-    if (
-      (playMode === "bot" || playMode === "puzzle") &&
-      state.turn !== playerSide()
-    ) {
-      return;
-    }
-    const moves = collectMoves();
-    if (!moves.length) return;
-    const best =
-      ChessBot.pickMove(game, moves, Math.max(4, Math.min(difficulty || 4, 6))) ||
-      moves[0];
-    selected = { r: best.from.r, c: best.from.c };
-    legalTargets = moves
-      .filter((m) => m.from.r === best.from.r && m.from.c === best.from.c)
-      .map((m) => ({ r: m.to.r, c: m.to.c, promotion: m.promotion }));
-    hintUsed = true;
-    usedHintThisGame = true;
-    ChessSfx.play("hint");
-    renderBoard();
-    statusEl.textContent = "Подсказка: подумай про этот ход";
-    ChessExtras.speak("Подсказка: подумай про этот ход");
-  }
-
-  function resignGame() {
-    if (!game || gameOver || analyzeMode) return;
-    if (!window.confirm("Сдаться?")) return;
-    gameOver = true;
-    ChessSfx.play("mate");
-    if (playMode === "network" && network.isConnected()) {
-      network.sendResign();
-    }
-    const loser = myColor || game.getState().turn;
-    statusEl.textContent = "Ты сдался";
-    handleGameEnd("mate", loser);
-    showRematchButton(true);
-  }
-
-  function offerDraw() {
-    if (!game || gameOver || analyzeMode) return;
-    if (playMode === "network" && network.isConnected()) {
-      network.sendDrawOffer();
-      statusEl.textContent = "Предложение ничьи отправлено…";
-      return;
-    }
-    if (window.confirm("Завершить партию ничьей?")) {
-      gameOver = true;
-      statusEl.textContent = "Ничья";
-      handleGameEnd("draw");
-      showRematchButton(true);
-    }
-  }
-
-  function rematchGame() {
-    if (arcadeMode) {
-      startArcadeRun();
-      return;
-    }
-    if (chaosMods.length) {
-      startChaosGame();
-      return;
-    }
-    if (playMode === "network") {
-      if (network.isConnected()) network.sendRematch();
-      rematchPending = false;
-      startGame("network", { myColor, timeControlId });
-      return;
-    }
-    if (playMode === "bot") {
-      if (activeBoss) {
-        startGame("bot", {
-          myColor: "w",
-          timeControlId: "off",
-          boss: activeBoss,
-          rematchBoss: true,
-        });
-      } else {
-        startGame(
-          "bot",
-          customFen
-            ? { fen: customFen, daily: true, myColor }
-            : { myColor }
-        );
-      }
-    } else if (playMode === "hotseat") startGame("hotseat", { timeControlId });
-    else if (playMode === "puzzle") {
-      if (lastPuzzleKind === "mate") startMatePuzzle();
-      else startForkPuzzle();
-    }
-  }
-
-  function startDailyChallenge() {
-    const daily = ChessExtras.getDailyChallenge();
-    difficulty = daily.level;
-    syncLevelUI();
-    startGame("bot", { daily: true });
-    statusEl.textContent = daily.title + " — " + daily.blurb;
-    ChessExtras.speak(daily.title + ". " + daily.blurb);
-  }
-
-  function startForkPuzzle() {
-    lastPuzzleKind = "fork";
-    const p = ChessExtras.getForkPuzzle();
-    startGame("puzzle", {
-      fen: p.fen,
-      puzzle: { goodTo: p.goodTo, goal: p.goal, kind: "fork" },
-      myColor: "w",
-      timeControlId: "off",
-    });
-    statusEl.textContent = p.goal;
-  }
-
-  function startMatePuzzle() {
-    lastPuzzleKind = "mate";
-    const list = ChessExtras.listMatePuzzles();
-    const p = list[matePuzzleIndex % list.length];
-    matePuzzleIndex = (matePuzzleIndex + 1) % list.length;
-    startGame("puzzle", {
-      fen: p.fen,
-      puzzle: { goodTo: p.goodTo, goal: p.goal, kind: "mate" },
-      myColor: "w",
-      timeControlId: "off",
-    });
-    statusEl.textContent = p.goal;
-  }
-
-  function loadPrefs() {
-    const c = localStorage.getItem("chess-pref-color");
-    if (c === "w" || c === "b") preferredColor = c;
-    const t = localStorage.getItem("chess-pref-time");
-    if (t && ChessExtras.getTimeControl(t)) timeControlId = t;
-    const colorSelect = document.getElementById("color-select");
-    const timeSelect = document.getElementById("time-select");
-    if (colorSelect) colorSelect.value = preferredColor;
-    if (timeSelect) timeSelect.value = timeControlId;
-    const netTime = document.getElementById("net-time-select");
-    if (netTime) netTime.value = timeControlId;
-  }
-
-  function savePrefs() {
-    localStorage.setItem("chess-pref-color", preferredColor);
-    localStorage.setItem("chess-pref-time", timeControlId);
-  }
-
 
   function startNySnow() {
     const layer = document.getElementById("ny-snow");
     const drift = document.getElementById("ny-drift");
-    const scene = document.querySelector(".ny-scene");
-    const cardTree = document.querySelector(".ny-card-tree");
     const cardDrift = document.getElementById("ny-card-drift");
-    if (!layer || layer.dataset.ready === "1") return;
-    layer.dataset.ready = "1";
+    if (!layer || layer.childElementCount) return;
 
-    const cols = 48;
-    const heights = new Array(cols).fill(56);
-    let settledCount = 0;
-    const settledMax = 420;
-    let cardH = 16;
-    const cardMax = 36;
-
-    function syncDrift() {
-      const maxH = Math.max.apply(null, heights);
-      const avg =
-        heights.reduce((sum, h) => sum + h, 0) / Math.max(1, heights.length);
-      const driftH = Math.round(maxH * 0.72 + avg * 0.28);
-      if (drift) drift.style.setProperty("--drift-h", driftH + "px");
-      if (scene) scene.style.setProperty("--drift-h", driftH + "px");
-      document.documentElement.style.setProperty("--drift-h", driftH + "px");
-    }
-
-    function landYForX(x) {
-      const w = window.innerWidth || 1;
-      const idx = Math.max(0, Math.min(cols - 1, Math.floor((x / w) * cols)));
-      return window.innerHeight - heights[idx] + 4;
-    }
-
-    function settleFlake(x, size) {
-      if (settledCount >= settledMax) return;
-      const w = window.innerWidth || 1;
-      const idx = Math.max(0, Math.min(cols - 1, Math.floor((x / w) * cols)));
-      heights[idx] = Math.min(
-        Math.round(window.innerHeight * 0.34),
-        heights[idx] + 1.2 + size * 0.35
-      );
-      // соседние столбцы чуть поднимаются — куча выглядит мягче
-      if (idx > 0) heights[idx - 1] = Math.min(heights[idx - 1] + 0.45, heights[idx]);
-      if (idx < cols - 1) {
-        heights[idx + 1] = Math.min(heights[idx + 1] + 0.45, heights[idx]);
-      }
-
-      const settled = document.createElement("span");
-      settled.className = "ny-flake is-settled";
-      settled.textContent = Math.random() > 0.55 ? "•" : "❄";
-      settled.style.fontSize = 0.35 + size * 0.55 + "rem";
-      settled.style.opacity = String(0.75 + Math.random() * 0.25);
-      const y = window.innerHeight - heights[idx] + 2 + Math.random() * 8;
-      settled.style.transform =
-        "translate(" + x + "px, " + y + "px) rotate(" + (Math.random() * 50 - 25) + "deg)";
-      layer.appendChild(settled);
-      settledCount += 1;
-      syncDrift();
-
-      if (cardDrift && cardH < cardMax && Math.random() > 0.55) {
-        cardH = Math.min(cardMax, cardH + 0.35);
-        cardDrift.style.setProperty("--card-drift-h", cardH + "px");
-      }
-    }
-
-    function spawnFlake() {
-      const size = 0.45 + Math.random() * 0.9;
-      const x = Math.random() * window.innerWidth;
-      const startY = -20 - Math.random() * 40;
-      const driftX = (Math.random() - 0.5) * 70;
-      const duration = 4200 + Math.random() * 5200;
+    const count = window.matchMedia("(max-width: 640px)").matches ? 34 : 52;
+    for (let i = 0; i < count; i++) {
       const flake = document.createElement("span");
       flake.className = "ny-flake";
-      flake.textContent = Math.random() > 0.65 ? "❄" : "•";
-      flake.style.fontSize = size + "rem";
-      flake.style.opacity = String(0.7 + Math.random() * 0.3);
-      flake.style.transform = "translate(" + x + "px, " + startY + "px)";
+      flake.textContent = Math.random() > 0.72 ? "❄" : "•";
+      flake.style.left = Math.random() * 100 + "%";
+      flake.style.fontSize = 0.45 + Math.random() * 0.95 + "rem";
+      flake.style.animationDuration = 7 + Math.random() * 10 + "s";
+      flake.style.animationDelay = -Math.random() * 12 + "s";
+      flake.style.opacity = String(0.35 + Math.random() * 0.55);
       layer.appendChild(flake);
-
-      const started = performance.now();
-      function frame(now) {
-        const t = Math.min(1, (now - started) / duration);
-        const ease = t * t * (3 - 2 * t);
-        const y = startY + (landYForX(x + driftX * ease) - startY) * ease;
-        const curX = x + driftX * ease;
-        flake.style.transform =
-          "translate(" + curX + "px, " + y + "px) rotate(" + t * 180 + "deg)";
-        if (t < 1) {
-          requestAnimationFrame(frame);
-          return;
-        }
-        flake.remove();
-        settleFlake(curX, size);
-      }
-      requestAnimationFrame(frame);
     }
 
-    syncDrift();
+    let driftH = 48;
+    let cardH = 16;
+    const driftMax = Math.min(160, Math.round(window.innerHeight * 0.22));
+    const cardMax = 34;
+    if (drift) drift.style.setProperty("--drift-h", driftH + "px");
     if (cardDrift) cardDrift.style.setProperty("--card-drift-h", cardH + "px");
 
-    const mobile = window.matchMedia("(max-width: 640px)").matches;
-    const spawnEvery = mobile ? 220 : 140;
-    setInterval(spawnFlake, spawnEvery);
-    for (let i = 0; i < (mobile ? 8 : 14); i++) {
-      setTimeout(spawnFlake, i * 90);
-    }
-
-    // снег на маленькую ёлку на табличке
-    if (cardTree) {
-      setInterval(() => {
-        if (cardH >= cardMax) return;
-        cardH = Math.min(cardMax, cardH + 0.5);
-        if (cardDrift) cardDrift.style.setProperty("--card-drift-h", cardH + "px");
-      }, 1200);
-    }
+    setInterval(() => {
+      if (drift && driftH < driftMax) {
+        driftH = Math.min(driftMax, driftH + 2);
+        drift.style.setProperty("--drift-h", driftH + "px");
+      }
+      if (cardDrift && cardH < cardMax) {
+        cardH = Math.min(cardMax, cardH + 0.6);
+        cardDrift.style.setProperty("--card-drift-h", cardH + "px");
+      }
+    }, 900);
   }
 
   const musicPlayer = ChessMusic.createMusicPlayer(
     document.getElementById("bg-music"),
-    document.getElementById("music-toggle"),
-    document.getElementById("music-track")
+    document.getElementById("music-toggle")
   );
 
   function unlockMusicOnce() {
@@ -3252,7 +1547,6 @@
   }
 
   loadDifficulty();
-  loadPrefs();
   loadPieceStyle();
   const sessionUser = ChessAccounts.currentUser();
   if (sessionUser) applyAccountProgress(sessionUser);
@@ -3260,7 +1554,6 @@
   buildStyleUI();
   loadStylePanelOpen();
   refreshAccountButton();
-  setLobbyLayout(false);
   startNySnow();
   document.addEventListener("pointerdown", unlockMusicOnce, { once: true });
   document.addEventListener("keydown", unlockMusicOnce, { once: true });
@@ -3273,127 +1566,10 @@
   });
   btnModeBack.addEventListener("click", showHome);
   btnModeBot.addEventListener("click", showDifficulty);
-  const btnModeBoss = document.getElementById("btn-mode-boss");
-  if (btnModeBoss) btnModeBoss.addEventListener("click", showBosses);
-  const btnBossBack = document.getElementById("btn-boss-back");
-  if (btnBossBack) btnBossBack.addEventListener("click", showMode);
-  const btnBossOpen = document.getElementById("btn-boss-open");
-  if (btnBossOpen) {
-    btnBossOpen.addEventListener("click", () => {
-      const extrasPanel = document.getElementById("extras-panel");
-      if (extrasPanel) extrasPanel.hidden = true;
-      showBosses();
-    });
-  }
-  const btnModeCampaign = document.getElementById("btn-mode-campaign");
-  if (btnModeCampaign) btnModeCampaign.addEventListener("click", showCampaign);
-  const btnModeArcade = document.getElementById("btn-mode-arcade");
-  if (btnModeArcade) btnModeArcade.addEventListener("click", showArcadeLobby);
-  const btnHomeCampaign = document.getElementById("btn-home-campaign");
-  if (btnHomeCampaign) btnHomeCampaign.addEventListener("click", showCampaign);
-  const btnHomeArcade = document.getElementById("btn-home-arcade");
-  if (btnHomeArcade) btnHomeArcade.addEventListener("click", showArcadeLobby);
-  const btnHomeWheel = document.getElementById("btn-home-wheel");
-  if (btnHomeWheel) btnHomeWheel.addEventListener("click", showWheel);
-  const btnHomeChaos = document.getElementById("btn-home-chaos");
-  if (btnHomeChaos) btnHomeChaos.addEventListener("click", showChaosLobby);
-  const btnModeChaos = document.getElementById("btn-mode-chaos");
-  if (btnModeChaos) btnModeChaos.addEventListener("click", showChaosLobby);
-  const btnChaosStart = document.getElementById("btn-chaos-start");
-  if (btnChaosStart) btnChaosStart.addEventListener("click", startChaosGame);
-  const btnChaosBack = document.getElementById("btn-chaos-back");
-  if (btnChaosBack) btnChaosBack.addEventListener("click", showMode);
-  const btnHomeMemory = document.getElementById("btn-home-memory");
-  if (btnHomeMemory) btnHomeMemory.addEventListener("click", showMemory);
-  const btnMemoryBack = document.getElementById("btn-memory-back");
-  if (btnMemoryBack) btnMemoryBack.addEventListener("click", showHome);
-  const btnMemoryRestart = document.getElementById("btn-memory-restart");
-  if (btnMemoryRestart) btnMemoryRestart.addEventListener("click", startMemoryGame);
-  const btnHomeCollection = document.getElementById("btn-home-collection");
-  if (btnHomeCollection) btnHomeCollection.addEventListener("click", showCollection);
-  const btnCollectionBack = document.getElementById("btn-collection-back");
-  if (btnCollectionBack) btnCollectionBack.addEventListener("click", showHome);
-  const btnHomeChest = document.getElementById("btn-home-chest");
-  if (btnHomeChest) btnHomeChest.addEventListener("click", openChestFlow);
-  const btnCampaignBack = document.getElementById("btn-campaign-back");
-  if (btnCampaignBack) btnCampaignBack.addEventListener("click", showMode);
-  const btnArcadeBack = document.getElementById("btn-arcade-back");
-  if (btnArcadeBack) btnArcadeBack.addEventListener("click", showMode);
-  const btnArcadeStart = document.getElementById("btn-arcade-start");
-  if (btnArcadeStart) btnArcadeStart.addEventListener("click", startArcadeRun);
-  const btnWheelBack = document.getElementById("btn-wheel-back");
-  if (btnWheelBack) btnWheelBack.addEventListener("click", showHome);
-  const btnWheelSpin = document.getElementById("btn-wheel-spin");
-  if (btnWheelSpin) btnWheelSpin.addEventListener("click", onWheelSpin);
-  const petCard = document.getElementById("pet-card");
-  if (petCard) {
-    petCard.addEventListener("click", () => {
-      ChessExtras.cyclePet();
-      refreshHomeMeta();
-      ChessSfx.play("select");
-    });
-  }
-  const btnPetFeed = document.getElementById("btn-pet-feed");
-  if (btnPetFeed) {
-    btnPetFeed.addEventListener("click", () => {
-      const bumped = ChessExtras.patPet();
-      refreshHomeMeta();
-      showEmojiBurst(bumped.emoji);
-      ChessExtras.speak(bumped.name + " радуется!");
-    });
-  }
-  const btnPetCycle = document.getElementById("btn-pet-cycle");
-  if (btnPetCycle) {
-    btnPetCycle.addEventListener("click", () => {
-      ChessExtras.cyclePet();
-      refreshHomeMeta();
-    });
-  }
-  const powerBar = document.getElementById("power-bar");
-  if (powerBar) {
-    powerBar.addEventListener("click", (event) => {
-      const btn = event.target.closest("[data-power]");
-      if (!btn) return;
-      usePower(btn.getAttribute("data-power"));
-    });
-  }
-  btnModeHotseat.addEventListener("click", () =>
-    startGame("hotseat", { timeControlId })
-  );
+  btnModeHotseat.addEventListener("click", () => startGame("hotseat"));
   btnModeNetwork.addEventListener("click", showNetwork);
-  btnDiffStart.addEventListener("click", () => {
-    const colorSelect = document.getElementById("color-select");
-    const timeSelect = document.getElementById("time-select");
-    if (colorSelect) preferredColor = colorSelect.value === "b" ? "b" : "w";
-    if (timeSelect) timeControlId = timeSelect.value || "off";
-    savePrefs();
-    startGame("bot", { myColor: preferredColor, timeControlId });
-  });
+  btnDiffStart.addEventListener("click", () => startGame("bot"));
   btnDiffBack.addEventListener("click", showMode);
-  const colorSelectEl = document.getElementById("color-select");
-  const timeSelectEl = document.getElementById("time-select");
-  if (colorSelectEl) {
-    colorSelectEl.addEventListener("change", () => {
-      preferredColor = colorSelectEl.value === "b" ? "b" : "w";
-      savePrefs();
-    });
-  }
-  if (timeSelectEl) {
-    timeSelectEl.addEventListener("change", () => {
-      timeControlId = timeSelectEl.value || "off";
-      savePrefs();
-      const netTime = document.getElementById("net-time-select");
-      if (netTime) netTime.value = timeControlId;
-    });
-  }
-  const netTimeSelect = document.getElementById("net-time-select");
-  if (netTimeSelect) {
-    netTimeSelect.addEventListener("change", () => {
-      timeControlId = netTimeSelect.value || "off";
-      savePrefs();
-      if (timeSelectEl) timeSelectEl.value = timeControlId;
-    });
-  }
   btnNetBack.addEventListener("click", () => {
     disconnectNetwork();
     showMode();
@@ -3440,25 +1616,8 @@
       showNetwork();
       return;
     }
-    if (arcadeMode) {
-      stopArcadeTimer();
-      arcade = null;
-      arcadeMode = false;
-      syncArcadeHud();
-      showArcadeLobby();
-      return;
-    }
-    if (playMode === "bot") {
-      if (activeBoss) showBosses();
-      else if (campaignStage) showCampaign();
-      else showDifficulty();
-      return;
-    }
-    if (campaignStage) {
-      showCampaign();
-      return;
-    }
-    showMode();
+    if (playMode === "bot") showDifficulty();
+    else showMode();
   });
   btnTeacher.addEventListener("click", () => {
     if (analyzeMode) return;
@@ -3518,128 +1677,4 @@
     if (event.target === infoLink || infoPopover.contains(event.target)) return;
     infoPopover.hidden = true;
   });
-
-  const btnSfxToggle = document.getElementById("sfx-toggle");
-  if (btnSfxToggle) {
-    const syncSfx = () => {
-      const on = ChessSfx.isEnabled();
-      btnSfxToggle.textContent = on ? "🔊 звуки" : "🔇 звуки";
-      btnSfxToggle.setAttribute("aria-pressed", on ? "true" : "false");
-      btnSfxToggle.classList.toggle("is-on", on);
-    };
-    syncSfx();
-    btnSfxToggle.addEventListener("click", () => {
-      ChessSfx.unlock();
-      ChessSfx.setEnabled(!ChessSfx.isEnabled());
-      syncSfx();
-      if (ChessSfx.isEnabled()) ChessSfx.play("move");
-    });
-  }
-
-  const btnResign = document.getElementById("btn-resign");
-  const btnDraw = document.getElementById("btn-draw");
-  const btnRematch = document.getElementById("btn-rematch");
-  const btnHint = document.getElementById("btn-hint");
-  const btnUndo = document.getElementById("btn-undo");
-  const btnPgn = document.getElementById("btn-pgn");
-  if (btnResign) btnResign.addEventListener("click", resignGame);
-  if (btnDraw) btnDraw.addEventListener("click", offerDraw);
-  if (btnRematch) btnRematch.addEventListener("click", rematchGame);
-  if (btnHint) btnHint.addEventListener("click", showHint);
-  if (btnUndo) btnUndo.addEventListener("click", undoMove);
-  if (btnPgn) btnPgn.addEventListener("click", exportPgn);
-
-  const emojiRow = document.getElementById("emoji-row");
-  if (emojiRow) {
-    emojiRow.addEventListener("click", (event) => {
-      const btn = event.target.closest("[data-emoji]");
-      if (!btn || !network.isConnected()) return;
-      const emoji = btn.getAttribute("data-emoji");
-      network.sendReact(emoji);
-      showEmojiBurst(emoji);
-      appendChatLine("Ты", emoji);
-    });
-  }
-
-  const chatInput = document.getElementById("chat-input");
-  const chatSend = document.getElementById("btn-chat-send");
-  function sendChat() {
-    if (!chatInput || !network.isConnected()) return;
-    const text = chatInput.value.trim();
-    if (!text) return;
-    network.sendChat(text);
-    appendChatLine("Ты", text);
-    ChessSfx.play("chat");
-    chatInput.value = "";
-  }
-  if (chatSend) chatSend.addEventListener("click", sendChat);
-  if (chatInput) {
-    chatInput.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") sendChat();
-    });
-  }
-
-  const btnExtras = document.getElementById("extras-toggle");
-  const extrasPanel = document.getElementById("extras-panel");
-  if (btnExtras && extrasPanel) {
-    btnExtras.addEventListener("click", () => {
-      extrasPanel.hidden = !extrasPanel.hidden;
-      btnExtras.textContent = extrasPanel.hidden ? "ещё ▸" : "ещё ▾";
-      refreshExtrasPanel();
-    });
-  }
-  const btnVoice = document.getElementById("voice-toggle");
-  if (btnVoice) {
-    btnVoice.addEventListener("click", () => {
-      ChessExtras.setVoiceOn(!ChessExtras.isVoiceOn());
-      refreshExtrasPanel();
-      if (ChessExtras.isVoiceOn()) ChessExtras.speak("Голос учителя включён");
-    });
-  }
-  const ratingNameInput = document.getElementById("rating-name");
-  if (ratingNameInput) {
-    ratingNameInput.addEventListener("change", () => {
-      ChessExtras.setRatingName(ratingNameInput.value);
-      ratingNameInput.value = "";
-      refreshExtrasPanel();
-    });
-  }
-  const btnDaily = document.getElementById("btn-daily");
-  if (btnDaily) {
-    btnDaily.addEventListener("click", () => {
-      if (extrasPanel) extrasPanel.hidden = true;
-      startDailyChallenge();
-    });
-  }
-  const btnFork = document.getElementById("btn-fork-puzzle");
-  if (btnFork) {
-    btnFork.addEventListener("click", () => {
-      if (extrasPanel) extrasPanel.hidden = true;
-      startForkPuzzle();
-    });
-  }
-
-  const modeDaily = document.getElementById("btn-mode-daily");
-  if (modeDaily) {
-    modeDaily.addEventListener("click", () => startDailyChallenge());
-  }
-  const modePuzzle = document.getElementById("btn-mode-puzzle");
-  if (modePuzzle) {
-    modePuzzle.addEventListener("click", () => startForkPuzzle());
-  }
-  const modeMate = document.getElementById("btn-mode-mate");
-  if (modeMate) {
-    modeMate.addEventListener("click", () => startMatePuzzle());
-  }
-  const btnMate = document.getElementById("btn-mate-puzzle");
-  if (btnMate) {
-    btnMate.addEventListener("click", () => {
-      if (extrasPanel) extrasPanel.hidden = true;
-      startMatePuzzle();
-    });
-  }
-
-  document.addEventListener("pointerdown", () => ChessSfx.unlock(), { once: true });
-  refreshExtrasPanel();
-  refreshHomeMeta();
 })();
