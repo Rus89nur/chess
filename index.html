@@ -751,18 +751,6 @@
         transform-origin: 65% 85%;
       }
 
-      @keyframes piece-fall {
-        0% {
-          transform: scale(1.14) rotate(0deg) translate(0, 0);
-        }
-        35% {
-          transform: scale(1.14) rotate(28deg) translate(4%, 4%);
-        }
-        100% {
-          transform: scale(1.14) rotate(92deg) translate(12%, 22%);
-        }
-      }
-
       @keyframes king-fall {
         0% {
           transform: scale(1.14) rotate(0deg) translate(0, 0);
@@ -819,11 +807,6 @@
         filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.4));
       }
 
-
-      .piece.piece-falling {
-        animation: piece-fall 0.7s cubic-bezier(0.4, 0.05, 0.7, 1) forwards;
-        transform-origin: 65% 85%;
-      }
 
       body.piece-style-themed .piece,
       body.piece-style-themed .fly-piece {
@@ -1342,7 +1325,7 @@
     </style>
   </head>
   <body>
-    <p class="version" id="app-version">v1.9.3</p>
+    <p class="version" id="app-version">v1.9.4</p>
     
     <button type="button" class="account-btn" id="account-btn">аккаунт</button>
     <div class="account-modal" id="account-modal" hidden>
@@ -1517,12 +1500,12 @@
     </section>
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.5/peerjs.min.js"></script>
-    <script src="accounts.js?v=1.9.3"></script>
-    <script src="chess.js?v=1.9.3"></script>
-    <script src="network.js?v=1.9.3"></script>
-    <script src="celebrate.js?v=1.9.3"></script>
-    <script src="bot.js?v=1.9.3"></script>
-    <script src="teacher.js?v=1.9.3"></script>
-    <script src="app.js?v=1.9.3"></script>
+    <script src="accounts.js?v=1.9.4"></script>
+    <script src="chess.js?v=1.9.4"></script>
+    <script src="network.js?v=1.9.4"></script>
+    <script src="celebrate.js?v=1.9.4"></script>
+    <script src="bot.js?v=1.9.4"></script>
+    <script src="teacher.js?v=1.9.4"></script>
+    <script src="app.js?v=1.9.4"></script>
   </body>
 </html>

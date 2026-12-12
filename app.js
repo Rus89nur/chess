@@ -178,7 +178,6 @@
   };
 
   const ANIM_MS = 280;
-  const FALL_MS = 700;
   const LEVEL_KEY = "chess-bot-level";
   const STYLE_KEY = "chess-piece-style";
   const STYLE_PANEL_KEY = "chess-style-panel-open";
@@ -1060,23 +1059,6 @@
   }
 
 
-  function animateCaptureFall(squarePos, capturedPiece) {
-    return new Promise((resolve) => {
-      const square = squareEl(squarePos.r, squarePos.c);
-      const pieceEl = square && square.querySelector(".piece");
-      if (!square || !pieceEl || !capturedPiece) {
-        resolve();
-        return;
-      }
-
-      pieceEl.classList.add("piece-falling");
-      setTimeout(() => {
-        pieceEl.classList.add("animating");
-        resolve();
-      }, FALL_MS);
-    });
-  }
-
   function moveLabel(entry, index) {
     const n = Math.floor(index / 2) + 1;
     const piece = entry.piece || "";
@@ -1213,21 +1195,9 @@
     const before = game.getState();
     const piece = before.board[move.from.r][move.from.c];
     const alts = alternatives || collectMoves();
-    let captured = before.board[move.to.r][move.to.c];
-    let captureSquare = { r: move.to.r, c: move.to.c };
-    if (move.enPassant) {
-      captureSquare = {
-        r: piece.color === "w" ? move.to.r + 1 : move.to.r - 1,
-        c: move.to.c,
-      };
-      captured = before.board[captureSquare.r][captureSquare.c];
-    }
     busy = true;
     clearSelection();
     renderBoard();
-    if (captured) {
-      await animateCaptureFall(captureSquare, captured);
-    }
     await animatePiece(move.from, move.to, piece);
 
     const result = game.move(move.from, move.to, "q");
