@@ -14,7 +14,7 @@ function box(parent,x,y,z,w,h,d,color){
  const o=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshLambertMaterial({color}))
  o.position.set(x,y,z);parent.add(o);return o
 }
-box(scene,0,-.73,0,200000,1,200000,0xd3e4f6)
+const ground=box(scene,0,-.73,0,200000,1,200000,0xd3e4f6)
 let batches={}
 function tri(type,color,a,b,c){
  const m=batches[type]??={p:[],uv:[],rgb:[]},col=new T.Color(color)
@@ -43,7 +43,7 @@ const signs=[],walls=[],tiles=new Map()
 let currentTile=null
 function tile(x,z){
  const key=Math.floor(x/400)+','+Math.floor(z/400)
- if(!tiles.has(key))tiles.set(key,{x:Math.floor(x/400)*400+200,z:Math.floor(z/400)*400+200,houses:[],edges:[]})
+ if(!tiles.has(key))tiles.set(key,{x:Math.floor(x/400)*400+200,z:Math.floor(z/400)*400+200,houses:[],edges:[],water:[],foot:[],green:[],trees:[]})
  return tiles.get(key)
 }
 function board(text,x,y,z,width,height,rot){
@@ -82,7 +82,7 @@ function buildHouse([l,p,streetName,num,kind,name]){
  }
  let signed=false
 
- roof(p,h,0xf1f7ff)
+ roof(p,h,colors[7])
  const palette=known[streetName+' '+num]
  const id=Math.abs(Math.round(p[0][0]*31+p[0][1]*17))
  const [base,accent,secondary]=palette||finishes[id%finishes.length]
@@ -201,18 +201,106 @@ for(let i=0;i<16;i++){
  brush.fillStyle='#eee';brush.fillRect(x+34,y+17,2,30);brush.fillRect(x+11,y+47,42,4)
 }
 const texture=new T.CanvasTexture(tex);texture.wrapS=texture.wrapT=T.RepeatWrapping;texture.colorSpace=T.SRGBColorSpace
+const climates={
+ winter:[0xd3e4f6,0xc5deef,0xb7d4d7,0x89bcd6,0x325957,0xe6f6ff,0xa9aeb6,0xf1f7ff],
+ spring:[0x9ab770,0xb4dcf0,0x8bc560,0x378cad,0x5ca752,0xc0df78,0xd7c8a9,0x94a1aa],
+ summer:[0x81ac5e,0x99d5fa,0x65a953,0x2887bc,0x246842,0x53a542,0xe1c79f,0x8997a1],
+ autumn:[0xc0a164,0xfad7b1,0xaf924f,0x497e99,0xb95221,0xf4b636,0xd7b18b,0x988883]
+}
+let season='winter',colors=climates.winter
+function changeSeason(key){
+ if(!Object.hasOwn(climates,key)||season===key)return
+ season=key;colors=climates[key]
+ ground.material.color.set(colors[0]);scene.background.set(colors[1]);scene.fog.color.set(colors[1])
+ sun.color.set(key==='autumn'?0xffc388:key==='summer'?0xfff2d5:0xffdfb8)
+ for(const t of [...active])unload(t)
+ terrain(car.position);ax=Infinity
+}
+const walkers=new Map()
+function walkNode(x,z){
+ const key=x+','+z
+ if(!walkers.has(key))walkers.set(key,{x,z})
+ return walkers.get(key)
+}
+function registerLine(pts,width,kind,name){
+ for(let i=1;i<pts.length;i++){
+  const [x,z]=pts[i-1],[X,Z]=pts[i],d=Math.hypot(X-x,Z-z)
+  if(d<.1)continue
+  const n=Math.ceil(d/110)
+  for(let k=0;k<n;k++){
+   const at=f=>walkNode(x+(X-x)*f/n,z+(Z-z)*f/n)
+   const a=at(k),b=at(k+1),t=tile((a.x+b.x)/2,(a.z+b.z)/2)
+   t[kind].push({a,b,width,d:d/n,foot:kind==='foot',name})
+  }
+ }
+}
+for(const [w,p] of walks)registerLine(p,w,'foot','')
+for(const [n,w,p] of rivers)registerLine(p,w,'water',n)
+const greenNames={}
+function inside(x,z,p){
+ let hit=false
+ for(let i=0,j=p.length-1;i<p.length;j=i++){
+  const [a,b]=p[i],[c,d]=p[j]
+  if((b>z)!==(d>z)&&x<(c-a)*(z-b)/(d-b)+a)hit=!hit
+ }
+ return hit
+}
+for(const [name,p] of parks){
+ const xs=p.map(v=>v[0]),zs=p.map(v=>v[1])
+ const x0=Math.min(...xs),z0=Math.min(...zs),x1=Math.max(...xs),z1=Math.max(...zs)
+ const x=(x0+x1)/2,z=(z0+z1)/2
+ if(name)greenNames[name]=[x,z]
+ tile(x,z).green.push(p)
+ let seed=Math.floor(Math.abs(x0*137+z0*941))
+ const random=()=>((seed=seed*16807%2147483647)/2147483647)
+ for(let i=x0;i<x1;i+=13)for(let j=z0;j<z1;j+=13){
+  const u=i+random()*11,v=j+random()*11
+  if(!inside(u,v,p))continue
+  const t=tile(u,v),pos={x:u,z:v}
+  if([...t.foot,...t.edges,...t.water].some(({a,b,width})=>segment(a.x,a.z,b.x,b.z,pos)<(width/2+2)**2))continue
+  t.trees.push([u,v,4+random()*4,random()])
+ }
+}
+function landscape(t){
+ for(const p of t.green)roof(p,-.193,colors[2])
+ for(const {a,b,width} of t.water){
+  strip(a,b,width/2,-.13,colors[3])
+  const r=width*.5
+  for(let i=0;i<8;i++){
+   const v=k=>[a.x+Math.cos(k*Math.PI/4)*r,-.13,a.z+Math.sin(k*Math.PI/4)*r]
+   tri('flat',colors[3],[a.x,-.13,a.z],v(i),v(i+1))
+  }
+ }
+ for(const {a,b,width} of t.foot)strip(a,b,width/2,-.059,colors[6])
+ for(const [x,z,h,k] of t.trees){
+  function ring(y,r,top,R,c){
+   const v=(i,Y,D)=>[x+Math.sin(i*Math.PI/3)*D,Y,z+Math.cos(i*Math.PI/3)*D]
+   for(let i=0;i<6;i++)quad('flat',i%3===0?new T.Color(c).multiplyScalar(.77):c,v(i,y,r),v(i+1,y,r),v(i+1,top,R),v(i,top,R))
+  }
+  ring(-.22,.19,h*.49,.14,0x573f32)
+  if(k<.45||season==='winter'){
+   ring(h*.22,h*.32,h*.82,0,season==='autumn'?0x335942:colors[4])
+   ring(h*.48,h*.26,h,0,season==='autumn'?0x497542:colors[5])
+  }else{
+   ring(h*.29,h*.13,h*.65,h*.39,colors[4])
+   ring(h*.65,h*.39,h,.38,k>.68?colors[5]:colors[4])
+  }
+ }
+}
+
 const active=new Set()
-function terrain(p){
- for(const t of active)if(Math.hypot(t.x-p.x,t.z-p.z)>1060){
+function unload(t){
   scene.remove(t.group)
   t.group.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){if(o.material.map&&o.material.map!==texture)o.material.map.dispose();o.material.dispose()}})
   active.delete(t);t.group=null
- }
+}
+function terrain(p){
+ for(const t of active)if(Math.hypot(t.x-p.x,t.z-p.z)>1060)unload(t)
  for(const t of tiles.values()){
   if(active.has(t)||Math.hypot(t.x-p.x,t.z-p.z)>865)continue
   t.group=currentTile=new T.Group();scene.add(currentTile);active.add(t)
   batches={};walls.length=0;signs.length=0
-  t.houses.forEach(buildHouse);t.edges.forEach(drawRoad)
+  t.houses.forEach(buildHouse);t.edges.forEach(drawRoad);landscape(t)
   t.walls=walls.slice();t.signs=signs.slice()
   for(const [kind,pts] of airfield)for(let i=1;i<pts.length;i++){
    const [x,z]=pts[i-1],[X,Z]=pts[i]
@@ -221,7 +309,7 @@ function terrain(p){
    strip(a,b,kind==='runway'?24:10,.03,0x526071)
    strip(a,b,.3,.045,0xffdf8a)
   }
-  for(const pts of lakes)if(tile(...pts[0])===t)roof(pts,-.03,0x89bcd6)
+  for(const pts of lakes)if(tile(...pts[0])===t)roof(pts,-.13,colors[3])
  for(const [type,m] of Object.entries(batches)){
  const geo=new T.BufferGeometry()
  for(const [key,data,n] of [['position',m.p,3],['uv',m.uv,2],['color',m.rgb,3]])geo.setAttribute(key,new T.Float32BufferAttribute(data,n))
@@ -304,7 +392,7 @@ box(kiosk,0,1.3,.05,6.8,2.4,.15,0x92c9dc)
 box(kiosk,0,1.2,.17,1.4,2.4,.13,0x162533)
 currentTile=kiosk;board('GUN SHOP',0,3.02,.16,7,1,0)
 
-let armed=false,ammo=0,attackDelay=0,hitTime=0,msg='',msgTime=0,stun=0,localEdges=[],lastPopulation=null
+let armed=false,ammo=0,attackDelay=0,hitTime=0,msg='',msgTime=0,stun=0,localEdges=[],localWalks=[],lastPopulation=null
 const say=s=>{msg=s;msgTime=2.3}
 const arm=box(man,-.4,1.2,.19,.2,.22,.59,0xe05b1d)
 box(man,.39,1.1,0,.2,.62,.22,0xe05b1d)
@@ -343,7 +431,7 @@ function drawPeople(){
 function onEdge(a){
  const {a:v,b:w,width,d}=a.edge
  const x=(w.x-v.x)/d,z=(w.z-v.z)/d
- const offset=a.i===undefined?-width*.21*a.dir:(width/2+1.25)*a.side
+ const offset=a.edge.foot?a.side*Math.min(.45,width*.22):a.i===undefined?-width*.21*a.dir:(width/2+1.25)*a.side
  a.rot=Math.atan2(x*a.dir,z*a.dir)
  a.position.set(v.x+x*a.along+z*offset,0,v.z+z*a.along-x*offset)
  if(a.o)a.o.rotation.y=a.rot
@@ -351,17 +439,19 @@ function onEdge(a){
 function populate(p,dt){
  if(shared){followWorld(dt);collisions(p);drawPeople();return}
  if(!lastPopulation||distance(p,lastPopulation)>65){
-  lastPopulation=p.clone();localEdges=[]
+  lastPopulation=p.clone();localEdges=[];localWalks=[]
+  for(const t of active)for(const e of t.foot)if(segment(e.a.x,e.a.z,e.b.x,e.b.z,p)<190**2)localWalks.push(e)
   for(const t of active)for(const e of t.edges)if(e.d>7&&segment(e.a.x,e.a.z,e.b.x,e.b.z,p)<190**2)localEdges.push(e)
  }
  for(const a of [...traffic,...crowd]){
+  const network=!a.o&&localWalks.length&&(a.i%4!==0||!localEdges.length)?localWalks:localEdges
   if(a.o)a.position=a.o.position
   if(a.down>0){a.down-=dt;continue}
   if(!a.edge||distance(a.position,p)>245){
    a.edge=null
    if(a.o)a.o.visible=false
-   for(let j=0;j<12&&localEdges.length;j++){
-    a.edge=localEdges[Math.floor(Math.random()*localEdges.length)]
+   for(let j=0;j<12&&network.length;j++){
+    a.edge=network[Math.floor(Math.random()*network.length)]
     a.along=Math.random()*a.edge.d;a.dir=Math.random()<.5?1:-1;a.side=Math.random()<.5?1:-1
     onEdge(a)
     if(distance(a.position,p)>(a.o?24:9)&&distance(a.position,p)<220&&(!a.o||!traffic.some(b=>b!==a&&b.edge&&distance(b.position,a.position)<7)))break
@@ -373,7 +463,7 @@ function populate(p,dt){
   a.along+=a.dir*dt*a.pace
   if(a.along<0||a.along>a.edge.d){
    const end=a.dir>0?a.edge.b:a.edge.a
-   const candidates=localEdges.filter(e=>e!==a.edge&&(e.a===end||e.b===end))
+   const candidates=network.filter(e=>e!==a.edge&&(e.a===end||e.b===end))
    if(candidates.length){
     a.edge=candidates[Math.floor(Math.random()*candidates.length)]
     a.dir=a.edge.a===end?1:-1
@@ -502,8 +592,10 @@ onblur=()=>Object.keys(keys).forEach(k=>keys[k]=false)
 for(const b of document.querySelectorAll('#pad button')){
  let k=b.dataset.k;b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);keys[k]=true;if(k==='e')enter()};b.onpointerup=b.onpointercancel=b.onlostpointercapture=()=>keys[k]=false
 }
+$('season').onchange=e=>changeSeason(e.target.value)
 $('go').onclick=()=>startDrive()
 function startDrive(){
+ changeSeason($('season').value)
  const location=pins[$('spawn').value]
  reset(location?nearest(...location,connected):start);if(online&&!host){
   car.position.x-=6*Math.sin(angle);car.position.z-=6*Math.cos(angle)
@@ -548,6 +640,23 @@ const atlas=document.createElement('canvas');atlas.width=atlas.height=640
 let ax=Infinity,az=Infinity
 function basemap(ctx,x,z,w,h,scale){
  const visible=(X,Z,r=0)=>Math.abs(x-X)<w/2+r&&Math.abs(z-Z)<h/2+r
+ for(const t of tiles.values()){
+  if(!visible(t.x,t.z,560))continue
+  for(const poly of t.green){
+   ctx.fillStyle='#378566';ctx.beginPath();for(const [X,Z] of poly)ctx.lineTo(X,Z);ctx.fill()
+  }
+  ctx.lineCap='round'
+  for(const e of t.water){
+   ctx.strokeStyle='#3188b6';ctx.lineWidth=Math.max(e.width,1.35/scale)
+   ctx.beginPath();ctx.moveTo(e.a.x,e.a.z);ctx.lineTo(e.b.x,e.b.z);ctx.stroke()
+  }
+  if(scale>.20){
+   ctx.strokeStyle='#d5bc8a';ctx.lineWidth=Math.max(2,1/scale);ctx.beginPath()
+   for(const e of t.foot){ctx.moveTo(e.a.x,e.a.z);ctx.lineTo(e.b.x,e.b.z)}
+   ctx.stroke()
+  }
+ }
+ ctx.lineCap='butt'
  if(scale>.13){
   ctx.fillStyle='#29465b'
   for(const [,pts] of houses)if(visible(...pts[0],160)){
@@ -611,7 +720,7 @@ function addresses(p){
 }
 function ui(p){
  g.clearRect(0,0,W,H)
- for(let i=1;i<110;i++){
+ if(season==='winter')for(let i=1;i<110;i++){
  g.fillStyle='#ffffffb0';g.fillRect((i*179+time*19)%W,(i*i*31+time*(44+i%86))%H,2,2)
  }
  if(!live)return
@@ -658,7 +767,7 @@ function animate(ms){
 }
 requestAnimationFrame(animate)
 
-const pins={'Gun Shop':[-58,775],'Аэропорт':[-6446,1890],'Гудзон':[103,-2705],'ТРЦ Проспект':[701,557],'Богоявленский собор':[-557,805],'Храм Серафима':[405,-2156],'Вокзал':[953,22],'Лимбяяха':districts['Лимбяяха'],'Коротчаево':districts['Коротчаево']}
+const pins={...greenNames,'Gun Shop':[-58,775],'Аэропорт':[-6446,1890],'Гудзон':[103,-2705],'ТРЦ Проспект':[701,557],'Богоявленский собор':[-557,805],'Храм Серафима':[405,-2156],'Вокзал':[953,22],'Лимбяяха':districts['Лимбяяха'],'Коротчаево':districts['Коротчаево']}
 const overview={'Северная часть':[0,-3200],'Южная часть':[0,700],'Аэропорт':pins['Аэропорт'],'Лимбяяха':pins['Лимбяяха'],'Коротчаево':pins['Коротчаево']}
 const chart=$('cityMap'),pen=chart.getContext('2d')
 let cx=0,cz=0,zoom=.4,drag=null,chosen=null,preview=[]
@@ -688,6 +797,16 @@ function drawMap(){
   pen.fillStyle='#0a1c30e8';pen.fillRect(left,row-10,width,20)
   pen.fillStyle=col;pen.fillText(txt,left+width/2,row+4)
   used.push({x:left+width/2,y:row,width})
+ }
+ if(zoom>.04)for(const t of tiles.values()){
+  if(Math.abs(t.x-cx)>W/zoom/2+300||Math.abs(t.z-cz)>H/zoom/2+300)continue
+  for(const {a,name} of t.water){
+   if(!name||seen.has(name))continue
+   const x=sx(a.x),y=sy(a.z)
+   if(x<55||x>W-55||y<85||y>H-85||used.some(v=>Math.abs(v.x-x)<112&&Math.abs(v.y-y)<26))continue
+   seen.add(name);used.push({x,y,width:120})
+   pen.strokeStyle='#102b45';pen.lineWidth=4;pen.strokeText(name,x,y);pen.fillStyle='#73dfff';pen.fillText(name,x,y)
+  }
  }
  if(zoom>.32)for(const {a,name} of edges){
   if(!name||seen.has(name))continue
@@ -787,16 +906,16 @@ function stopRoom(message){
  for(const a of list)if(a.edge===true)a.edge=null
  if(live){say('Друг отключился · продолжаешь один');return}
  info.textContent=message
- $('make').disabled=$('join').disabled=$('spawn').disabled=false
+ $('make').disabled=$('join').disabled=$('spawn').disabled=$('season').disabled=false
 }
 function send(data){if(wire?.open)wire.send(data)}
 function room(create){
  const code=create?String(100000+crypto.getRandomValues(new Uint32Array(1))[0]%900000):$('code').value.trim()
  if(!/^\d{6}$/.test(code)){info.textContent='Введи шесть цифр';return}
  stopRoom('Подключение…');host=create
- const token=version,id='polar89-duo-v1-'+code
+ const token=version,id='polar89-duo-v2-'+code
  const fail=msg=>{if(token===version)stopRoom(msg)}
- $('make').disabled=$('join').disabled=$('spawn').disabled=true
+ $('make').disabled=$('join').disabled=$('spawn').disabled=$('season').disabled=true
  roomTimer=setTimeout(()=>fail('Нет ответа. Проверь сеть и повтори.'),20000)
  try{
  const server=peer=new Peer(create?id:undefined,{debug:0})
@@ -810,12 +929,12 @@ function room(create){
    if(token!==version)return
    clearTimeout(roomTimer)
    roomTimer=setTimeout(()=>fail('Нет ответа от друга'),12000)
-   if(create)send({type:'spawn',place:$('spawn').value})
+   if(create)send({type:'spawn',place:$('spawn').value,season})
   })
   conn.on('data',d=>{
    if(token!==version||!d)return
    if(!live&&!create&&d.type==='spawn'&&typeof d.place==='string'){
-    $('spawn').value=d.place
+    $('spawn').value=d.place;$('season').value=Object.hasOwn(climates,d.season)?d.season:'winter'
     send({type:'ready'});return
    }else if(!live&&create&&d.type==='ready'){send({type:'start'})}
    else if(!live&&!create&&d.type==='start'){clearTimeout(roomTimer)}
