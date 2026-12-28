@@ -1,0 +1,39 @@
+<!doctype html><html lang="ru"><meta charset=utf-8><meta name="viewport" content="width=device-width, viewport-fit=cover,initial-scale=1,user-scalable=no"><title>Полярный рейс • Новый Уренгой</title>
+<style>
+*{box-sizing:border-box;touch-action:none;user-select:none}body{margin:0;background:#101c32;color:white;font:16px system-ui;overflow:hidden}canvas,#intro{position:fixed;inset:0}#intro{background:linear-gradient(90deg,#081729f7, #091628a1 48%,transparent);display:flex;flex-direction:column;justify-content:center;padding:7vw;align-items:start}h1{font:1000 italic  min(12vw,14vh)/.86 Arial;letter-spacing:-.06em;margin:24px 0}b,em{color:#69ffe0}b{letter-spacing:.18em;font-size:13px}p{line-height:1.55;max-width:390px}button{border:none;border-radius:12px;background:#68ffdf;color:#092636;padding:16px 27px;font:bold 17px system-ui;cursor:pointer}#pad{display:none;position:fixed;bottom:15px;left:10px;right:10px;justify-content:space-between}#pad button{padding:14px;background:#071932cf;color:white;border:1px solid #fff6;margin:2px}button:active{opacity:.6}@media(pointer:coarse){#pad{display:flex}#keys{display:none}}@media(max-height:500px){p{margin:5px;font-size:13px}h1{margin:10px 0}}
+</style>
+<canvas></canvas><canvas id="hud"></canvas><div id="pad"><div><button data-k="a">◀</button><button data-k="d">▶</button></div><button data-k="e">Выйти</button><div><button data-k="s">Тормоз</button><button data-k="w">Газ</button></div></div>
+<div id="intro"><b>НОВЫЙ УРЕНГОЙ · 3D · ЗИМА</b><h1>ПОЛЯРНЫЙ<br><em>РЕЙС</em></h1><p>Выбери место на карте или выполни шесть заказов. Для заднего хода удерживай тормоз.</p><button id="go">Начать смену　→</button><p id="keys">WASD или стрелки — движение<br>E — сесть или выйти　·　Пробел — тормоз<br>M — карта · R — на дорогу · C — смена камеры</p></div>
+
+<style>#hud{pointer-events:none}footer{position:fixed;right:5px;bottom:0;background:#102338bb;font:11px system-ui}a{color:white}#reset{position:fixed;right:12px;top:12px;padding:10px;display:none}</style>
+<button id="reset">↺</button><style>
+#openMap{display:none;position:fixed;right:12px;top:60px;padding:10px;font-size:14px}
+#navigation{position:fixed;inset:0;background:#0e2032;z-index:5}
+#navigation canvas{cursor:crosshair}
+.bar{position:absolute;left:10px;right:10px;display:flex;gap:6px;align-items:center;flex-wrap:wrap;pointer-events:none}
+.bar>*{pointer-events:auto;font-size:14px;padding:10px;border-radius:10px}
+.bar span,.bar .dark{background:#122c42;color:white}
+</style>
+<button id="openMap">Карта</button>
+<style>
+body{-webkit-user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
+#pad{bottom:max(18px,env(safe-area-inset-bottom));left:max(8px,env(safe-area-inset-left));right:max(8px,env(safe-area-inset-right));align-items:center}
+#pad div{display:flex}
+#pad button{height:clamp(54px,14vw,76px);width:clamp(51px,16vw,86px);font-size:clamp(12px,3vw,16px);padding:0;border-radius:20px;box-shadow:0 3px 8px #0003}
+#pad [data-k=w]{background:#087562ef}#pad [data-k=s]{background:#972934ed}
+#pad [data-k=e]{height:44px;background:#1a293d}
+#pad button:active{background:#f4feff;color:#122538}
+#reset,#openMap{right:max(8px,env(safe-area-inset-right))}
+#reset{top:max(10px,env(safe-area-inset-top))}#openMap{top:calc(max(10px,env(safe-area-inset-top)) + 48px)}
+.bar{margin-left:env(safe-area-inset-left);margin-right:env(safe-area-inset-right)}
+.bar:first-of-type{margin-top:env(safe-area-inset-top)}
+.bar:last-of-type{margin-bottom:env(safe-area-inset-bottom)}
+#places{font-size:16px;max-width:180px;border:0}
+@media(max-width:600px){.bar>*{padding:9px;font-size:13px}#hint{width:100%}#intro{padding-top:env(safe-area-inset-top)}}
+@media(max-height:500px){#pad button{height:55px}#intro{padding-block:5px}}
+</style>
+<section id="navigation" hidden><canvas id="cityMap"></canvas>
+<div class="bar" style="top:10px"><button id="closeMap">← В игру</button><button id="plus">＋</button><button id="minus">−</button><button id="centerMap" class="dark">Где я</button><button id="whole">Весь город</button><select id="places" aria-label="Выбрать место"><option value="">Куда поедем?</option><option>Аэропорт</option><option>Гудзон</option><option>ТРЦ Проспект</option><option>Богоявленский собор</option><option>Храм Серафима</option><option>Вокзал</option><option>Лимбяяха</option><option>Коротчаево</option></select></div>
+<div class="bar" style="bottom:12px"><span id="hint">Нажми на карту для выбора цели</span><button id="navigate">Поехать</button><button id="cancelRoute" class="dark">К заданию</button></div></section>
+<footer><a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors · ODbL</a>　<a href="classic.html">2D</a></footer>
+<script src="three.min.js"></script><script src="city.js"></script><script src="drive.js"></script></html>

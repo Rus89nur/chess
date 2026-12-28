@@ -1,0 +1,113 @@
+<!doctype html><html lang="ru"><meta charset=utf-8><meta name="viewport" content="width=device-width, initial-scale=1,user-scalable=no"><title>Полярный рейс • Новый Уренгой</title>
+<style>
+*{box-sizing:border-box;touch-action:none;user-select:none}body{margin:0;background:#101c32;color:white;font:16px system-ui;overflow:hidden}canvas,#intro{position:fixed;inset:0}#intro{background:linear-gradient(90deg,#081729f7, #091628a1 48%,transparent);display:flex;flex-direction:column;justify-content:center;padding:7vw;align-items:start}h1{font:1000 italic  min(12vw,14vh)/.86 Arial;letter-spacing:-.06em;margin:24px 0}b,em{color:#69ffe0}b{letter-spacing:.18em;font-size:13px}p{line-height:1.55;max-width:390px}button{border:none;border-radius:12px;background:#68ffdf;color:#092636;padding:16px 27px;font:bold 17px system-ui;cursor:pointer}#pad{display:none;position:fixed;bottom:15px;left:10px;right:10px;justify-content:space-between}#pad button{padding:14px;background:#071932cf;color:white;border:1px solid #fff6;margin:2px}button:active{opacity:.6}@media(pointer:coarse){#pad{display:flex}#keys{display:none}}@media(max-height:500px){p{margin:5px;font-size:13px}h1{margin:10px 0}}
+</style>
+<canvas></canvas><div id="pad"><div><button data-k="a">◀</button><button data-k="d">▶</button></div><button data-k="e">Вход</button><div><button data-k="s">▼</button><button data-k="w">▲</button></div></div>
+<div id="intro"><b>НОВЫЙ УРЕНГОЙ · 02:17</b><h1>ПОЛЯРНЫЙ<br><em>РЕЙС</em></h1><p>Доставь оборудование на север города за одну смену. Берегись патрулей на перекрёстках.</p><button id="go">Начать смену　→</button><p id="keys">WASD или стрелки — движение<br>E — сесть или выйти　·　Пробел — тормоз</p></div>
+<script>
+const c=document.querySelector('canvas'),g=c.getContext('2d'), $=id=>document.getElementById(id), K={},S=460,N=6,L=S*N,dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),clip=(v,a,b)=>Math.max(a,Math.min(b,v))
+let W,H,t=0,live=false,drive=true,heat=0,cash=0,stage=0,notice='',ttl=0,cool=0,police=null,seed=89
+function size(){W=c.width=innerWidth;H=c.height=innerHeight}
+size();onresize=size
+const car={x:942,y:2300,a:-Math.PI/2,v:0},man={...car},player=()=>drive?car:man,rand=()=>((seed=seed*16807%2147483647)/2147483647)
+const jobs=[[2,4,'Забери груз у вокзала'],[4,3,'Доставь груз в центр'],[5,1,'Забери инженера на базе'],[2,0,'Отвези инженера на север'],[0,2,'Заезжай в аэропорт'],[2,5,'Вернись в гараж']].map(([x,y,name])=>({x:x*S,y:y*S,name}))
+function say(s){notice=s;ttl=3}
+function enter(){
+ if(!live)return
+ if(drive){if(Math.abs(car.v)>30)return say('Сначала остановись')
+ Object.assign(man,car,{v:0});man.x+=Math.sign(Math.round(car.x/S)*S-car.x||1)*28;drive=false;car.v=0}
+ else if(dist(man,car)<60)drive=true;else say('Подойди к оранжевой машине')
+ document.querySelector('[data-k=e]').textContent=drive?'Выход':'Вход'
+}
+const key=e=>({ArrowUp:'w',ArrowDown:'s',ArrowLeft:'a',ArrowRight:'d',Space:'brake'}[e.code]||e.code.slice(3).toLowerCase())
+onkeydown=e=>{if(key(e)=='e'&&!e.repeat)enter();K[key(e)]=1}
+onkeyup=e=>K[key(e)]=0
+onblur=()=>Object.keys(K).forEach(k=>K[k]=0)
+for(const b of document.querySelectorAll('#pad button')){
+ let k=b.dataset.k;b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);K[k]=1;if(k=='e')enter()};b.onlostpointercapture=()=>K[k]=0
+}
+$('go').onclick=()=>{live=true;$('intro').remove();document.querySelector('[data-k=e]').textContent='Выход'}
+const rect=(x,y,w,h,col)=>{g.fillStyle=col;g.fillRect(x,y,w,h)},dot=(x,y,r,col)=>{g.fillStyle=col;g.beginPath();g.arc(x,y,r,0,7);g.fill()},label=(s,x,y,n=14,col='white',align='left')=>{g.fillStyle=col;g.font='bold '+n+'px system-ui';g.textAlign=align;g.fillText(s,x,y)}
+const map=document.createElement('canvas');map.width=map.height=L+300
+function build(g){
+ const r=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x,y,w,h)}
+ g.translate(150,150);r(-150,-150,L+300,L+300,'#accce2')
+ for(let i=0;i<=N;i++)for(let j=0;j<2;j++){
+ g.save();if(j)g.transform(0,1,1,0,0,0);g.translate(i*S,0)
+ r(-61,-80,122,L+160,'#809fb8');r(-49,-70,98,L+140,'#35465c')
+ for(let k of [-32,-17,17,32])r(k,-70,5,L+140,'#304055')
+ for(let y=60;y<L;y+=20)if(y%S>50&&y%S<410)r(-1,y,2,10,'#b1bcc4')
+ g.restore()}
+ for(let i=0;i<N;i++)for(let j=0;j<N;j++){
+ g.save();g.translate(i*S,j*S)
+ for(let x=-38;x<46;x+=10)r(x,54,5,12,'#91a7ba')
+ for(let k=0;k<4;k++){
+ let x=94+k%2*158,y=98+Math.floor(k/2)*164
+ if(rand()<.24){for(let n=0;n<12;n++){let a=x+rand()*120,b=y+rand()*120
+ for(let z=0;z<3;z++){g.fillStyle=['#183f50','#347065','#e1faff'][z];g.beginPath();g.arc(a,b-z*3,14-z*4,0,7);g.fill()}}continue}
+ let h=70+rand()*44
+ r(x+11,y+20,117,h,'#54759c80');r(x,y,116,h+10,'#435774');r(x,y,116,h,'#799bb7');r(x+3,y+3,110,h-6,'#d7e8f6')
+ for(let a=6;a<110;a+=12)r(x+a,y+h+2,7,5,rand()<.7?'#ffe89a':'#273e58')
+ for(let a=12;a<110;a+=42){r(x+a,y+12,21,24,'#95b0c9');r(x+a,y+10,18,19,'#ecfaff')}
+ }
+ for(let x of [65,395])for(let y of [65,395]){
+ let glow=g.createRadialGradient(x,y,1,x,y,78);glow.addColorStop(0,'#ffdc8688');glow.addColorStop(1,'#ffce6800');r(x-78,y-78,156,156,glow);r(x-3,y-3,6,6,'#fffbd9')}
+ g.restore()}
+}
+build(map.getContext('2d'))
+const traffic=Array.from({length:32},(_,i)=>({x:rand()*L,y:S*(i%7)+(i%2?22:-22),v:i%2?96:-84,a:i%2?0:Math.PI,color:['#e4edf7','#a84856','#1a2636','#648cc0'][i%4]}))
+function vehicle(o,color,cop=false){
+ g.save();g.translate(o.x,o.y);g.rotate(o.a)
+ let glow=g.createLinearGradient(18,0,110,0);glow.addColorStop(0,'#fff6b965');glow.addColorStop(1,'#ffffcc00');g.fillStyle=glow;g.beginPath();g.moveTo(18,-9);g.lineTo(110,-37);g.lineTo(110,37);g.lineTo(18,9);g.fill()
+ rect(-21,-12,44,26,'#10182788');rect(-21,-10,42,20,color);rect(-13,-9,25,18,'#152c41');rect(-9,-8,14,16,color)
+ for(let y of [-9,5]){rect(18,y,4,4,'#ffffce');rect(-22,y,3,4,'#ff3535')}
+ if(cop){rect(-4,-10,6,20,'#163985');dot(0,Math.sin(t*21)>0?6:-6,6,Math.sin(t*21)>0?'red':'cyan')}
+ g.restore()
+}
+const lane=x=>Math.abs(x-Math.round(x/S)*S)
+function update(dt){
+ let p=player(),u=(K.w||0)-(K.s||0),turn=(K.d||0)-(K.a||0)
+ ttl-=dt;cool-=dt
+ if(drive){p.v=clip((p.v+u*240*dt)*Math.exp(-(K.brake?6:u?.35:1.45)*dt),-115,320)
+ p.a+=turn*dt*2.7*clip(p.v/58,-1,1)}
+ else{p.a+=turn*dt*3.6;p.v=u*93}
+ let x=p.x+Math.cos(p.a)*p.v*dt,y=p.y+Math.sin(p.a)*p.v*dt
+ if(Math.min(lane(x),lane(y))<(drive?44:62)&&Math.min(x,y)>-40&&Math.max(x,y)<L+40){p.x=x;p.y=y}else p.v*=-.35
+ for(let o of traffic){o.x+=dt*o.v;if(o.x>L+50)o.x=-50;if(o.x< -50)o.x=L+50
+ if(drive&&cool<=0&&dist(o,p)<32){p.v*=-.35;cool=2;heat=14;say('ДТП! Уходи от патруля')}}
+ if(heat>0){
+ heat-=dt
+ if(!police)police={x:p.x+(p.x>L/2?-240:240),y:Math.round(p.y/S)*S,path:[]}
+ let q=police
+ if(dist(q.path[q.path.length-1]||q,p)>18)q.path.push({x:p.x,y:p.y})
+ if(q.path.length&&dist(q,q.path[0])<8)q.path.shift()
+ let target=q.path[0]||p
+ q.a=Math.atan2(target.y-q.y,target.x-q.x);q.x+=Math.cos(q.a)*dt*153;q.y+=Math.sin(q.a)*dt*153
+ if(dist(p,q)<30){cash=Math.max(0,cash-300);heat=0;say('Патруль остановил тебя · штраф 300 ₽');p.v=0}
+ if(heat<=0)police=null}
+ if(drive&&!police&&dist(p,jobs[stage])<55){cash+=500;stage=(stage+1)%jobs.length;say(stage?'Заказ выполнен  +500 ₽':'Смена завершена!  +500 ₽')}
+}
+let last=0
+function frame(ms){
+ let dt=Math.min(.04,(ms-last)/1000);last=ms;t+=dt;if(live)update(dt)
+ let p=player(),goal=jobs[stage],z=clip(W/830,.68,1.3)
+ g.save();g.translate(live?W/2:W*.72,H/2);g.scale(z,z);g.translate(-p.x,-p.y);rect(-3000,-3000,9000,9000,'#a5c5df');g.drawImage(map,-150,-150)
+ dot(goal.x,goal.y,42+5*Math.sin(t*4),'#54ffdc66');dot(goal.x,goal.y,21,'#61ffda');label('◆',goal.x,goal.y+6,18,'#123441','center')
+ traffic.forEach(o=>vehicle(o,o.color));vehicle(car,'#ff762b');if(police)vehicle(police,'white',true)
+ if(!drive){dot(p.x,p.y,11,'#172337');dot(p.x,p.y,7,'#ffb032');dot(p.x+8*Math.cos(p.a),p.y+8*Math.sin(p.a),3,'white')}
+ g.restore()
+ for(let i=1;i<170;i++)dot((i*149+t*(15+i%27))%W,(i*i*31+t*(40+i%86))%H,1+i%3*.45,'#ffffffaa')
+ if(live){
+ rect(12,12,Math.min(W-24,350),83,'#091a30ee')
+ label('НОВЫЙ УРЕНГОЙ     /     '+cash+' ₽',24,34,13,'#6fffe0')
+ label(goal.name,24,59,16);label(police?'РОЗЫСК  ★  '+Math.ceil(heat)+' с':drive?Math.round(Math.abs(p.v)*.42)+' км/ч':'Пешком',24,82,13,police?'#ff8b79':'#c3d5ed')
+ let m=Math.min(W*.25,H*.23,150);g.save();g.translate(W-m-15,H-m-90);rect(-5,-5,m+10,m+10,'#091a30dd')
+ for(let i=0;i<=6;i++){rect(i*m/6,0,2,m,'#587491');rect(0,i*m/6,m,2,'#587491')}
+ for(let [o,col] of [[goal,'#63ffde'],[car,'orange'],[p,'white'],[police,'red']])if(o)dot(o.x*m/L,o.y*m/L,4,col)
+ g.restore()
+ let a=Math.atan2(goal.y-p.y,goal.x-p.x);g.save();g.translate(W/2,H/2);g.rotate(a);label('➤',66,8,24,'#65ffda');g.restore()
+ if(ttl>0){rect(W/2-155,104,310,33,'#091a30ee');label(notice,W/2,126,14,'white','center')}
+ }
+ requestAnimationFrame(frame)}
+requestAnimationFrame(frame)
+</script></html>
