@@ -3,7 +3,15 @@
 *{box-sizing:border-box;touch-action:none;user-select:none}body{margin:0;background:#101c32;color:white;font:16px system-ui;overflow:hidden}canvas,#intro{position:fixed;inset:0}#intro{background:linear-gradient(90deg,#081729f7, #091628a1 48%,transparent);display:flex;flex-direction:column;justify-content:center;padding:7vw;align-items:start}h1{font:1000 italic  min(12vw,14vh)/.86 Arial;letter-spacing:-.06em;margin:24px 0}b,em{color:#69ffe0}b{letter-spacing:.18em;font-size:13px}p{line-height:1.55;max-width:390px}button{border:none;border-radius:12px;background:#68ffdf;color:#092636;padding:16px 27px;font:bold 17px system-ui;cursor:pointer}#pad{display:none;position:fixed;bottom:15px;left:10px;right:10px;justify-content:space-between}#pad button{padding:14px;background:#071932cf;color:white;border:1px solid #fff6;margin:2px}button:active{opacity:.6}@media(pointer:coarse){#pad{display:flex}#keys{display:none}}@media(max-height:500px){p{margin:5px;font-size:13px}h1{margin:10px 0}}
 </style>
 <canvas></canvas><canvas id="hud"></canvas><div id="pad"><div><button data-k="a">◀</button><button data-k="d">▶</button></div><button data-k="e">Выйти</button><div><button data-k="s">Тормоз</button><button data-k="w">Газ</button></div></div>
-<div id="intro"><b>НОВЫЙ УРЕНГОЙ · 3D · ЗИМА</b><h1>ПОЛЯРНЫЙ<br><em>РЕЙС</em></h1><p>Выбери место на карте или выполни шесть заказов. Для заднего хода удерживай тормоз.</p><button id="go">Начать смену　→</button><p id="keys">WASD или стрелки — движение<br>E — сесть или выйти　·　Пробел — тормоз<br>M — карта · R — на дорогу · C — смена камеры</p></div>
+<style>
+#spawn{font:bold 16px system-ui;padding:12px;border:1px solid #6cdec6;background:#10273d;color:white;border-radius:12px;margin:6px 0 15px}
+#actions{position:fixed;right:max(12px,env(safe-area-inset-right));bottom:calc(105px + env(safe-area-inset-bottom));max-width:60vw;text-align:right}
+#actions button{padding:12px;font-size:14px;margin:2px}
+#shoot{background:#ffbb70}
+#intro{overflow-y:auto}
+@media(max-height:520px){#intro h1{font-size:10vh}#intro #keys{display:none}#intro{justify-content:safe center}#actions{bottom:83px}}
+</style><div id="actions" hidden><button id="buy">Пистолет 500 ₽</button><button id="punch">Удар</button><button id="shoot">Огонь</button></div>
+<div id="intro"><b>НОВЫЙ УРЕНГОЙ · 3D · ЗИМА</b><h1>ПОЛЯРНЫЙ<br><em>РЕЙС</em></h1><label for="spawn">Место старта</label><select id="spawn"><option>Ленинградский проспект</option><option>Gun Shop</option><option>Аэропорт</option><option>Гудзон</option><option>ТРЦ Проспект</option><option>Богоявленский собор</option><option>Храм Серафима</option><option>Вокзал</option><option>Лимбяяха</option><option>Коротчаево</option></select><button id="go">Начать смену　→</button><p id="keys">WASD или стрелки — движение<br>E — сесть или выйти　·　Пробел — тормоз<br>M — карта · R — на дорогу · C — смена камеры<br>F — удар · G — выстрел · B — купить</p></div>
 
 <style>#hud{pointer-events:none}footer{position:fixed;right:5px;bottom:0;background:#102338bb;font:11px system-ui}a{color:white}#reset{position:fixed;right:12px;top:12px;padding:10px;display:none}</style>
 <button id="reset">↺</button><style>
@@ -33,7 +41,7 @@ body{-webkit-user-select:none;-webkit-touch-callout:none;overscroll-behavior:non
 @media(max-height:500px){#pad button{height:55px}#intro{padding-block:5px}}
 </style>
 <section id="navigation" hidden><canvas id="cityMap"></canvas>
-<div class="bar" style="top:10px"><button id="closeMap">← В игру</button><button id="plus">＋</button><button id="minus">−</button><button id="centerMap" class="dark">Где я</button><button id="whole">Весь город</button><select id="places" aria-label="Выбрать место"><option value="">Куда поедем?</option><option>Аэропорт</option><option>Гудзон</option><option>ТРЦ Проспект</option><option>Богоявленский собор</option><option>Храм Серафима</option><option>Вокзал</option><option>Лимбяяха</option><option>Коротчаево</option></select></div>
+<div class="bar" style="top:10px"><button id="closeMap">← В игру</button><button id="plus">＋</button><button id="minus">−</button><button id="centerMap" class="dark">Где я</button><button id="whole">Весь город</button><select id="places" aria-label="Выбрать место"><option value="">Куда поедем?</option><option>Gun Shop</option><option>Аэропорт</option><option>Гудзон</option><option>ТРЦ Проспект</option><option>Богоявленский собор</option><option>Храм Серафима</option><option>Вокзал</option><option>Лимбяяха</option><option>Коротчаево</option></select></div>
 <div class="bar" style="bottom:12px"><span id="hint">Нажми на карту для выбора цели</span><button id="navigate">Поехать</button><button id="cancelRoute" class="dark">К заданию</button></div></section>
 <footer><a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors · ODbL</a>　<a href="classic.html">2D</a></footer>
-<script src="three.min.js"></script><script src="city.js"></script><script src="drive.js"></script></html>
+<script src="three.min.js"></script><script src="city.js"></script><script src="drive.js?v=action1"></script></html>

@@ -1,5 +1,5 @@
 const T=THREE,$=id=>document.getElementById(id),hud=$('hud'),g=hud.getContext('2d')
-const scene=new T.Scene(),camera=new T.PerspectiveCamera(64,1,.12,780)
+const scene=new T.Scene(),camera=new T.PerspectiveCamera(64,1,.85,720)
 const renderer=new T.WebGLRenderer({canvas:document.querySelector('canvas'),antialias:true})
 let W,H
 function resize(){
@@ -14,7 +14,7 @@ function box(parent,x,y,z,w,h,d,color){
  const o=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshLambertMaterial({color}))
  o.position.set(x,y,z);parent.add(o);return o
 }
-box(scene,0,-.55,0,200000,1,200000,0xd3e4f6)
+box(scene,0,-.73,0,200000,1,200000,0xd3e4f6)
 let batches={}
 function tri(type,color,a,b,c){
  const m=batches[type]??={p:[],uv:[],rgb:[]},col=new T.Color(color)
@@ -181,13 +181,13 @@ for(const [name,width,p] of roads){
  }
 }
 function drawRoad({a,b,width,d}){
-  strip(a,b,width/2+.7,-.012,0xa8b5c3)
-  strip(a,b,width/2,0, width<8?0x727d89:0x455063)
+  strip(a,b,width/2+.7,-.085,0xa8b5c3)
+  strip(a,b,width/2,0,0x455063)
   if(width>=8){
-   for(const k of [-1,1])strip(a,b,.085,.014,0xf4eee1,k*(width/2-.4))
+   for(const k of [-1,1])strip(a,b,.11,.052,0xf4eee1,k*(width/2-.4))
    if(width>8)for(let j=0;j<d-3;j+=8){
     const at=s=>({x:a.x+(b.x-a.x)*s/d,z:a.z+(b.z-a.z)*s/d})
-    strip(at(j),at(j+3),.115,.02,0xfff7ce)
+    strip(at(j),at(j+3),.14,.052,0xfff7ce)
    }
   }
 }
@@ -271,18 +271,23 @@ function route(start,end){
  return out
 }
 const marker=new T.Mesh(new T.CylinderGeometry(4,4,30,24),new T.MeshBasicMaterial({color:0x00ffca,transparent:true,opacity:.38}));scene.add(marker)
-let path=[],line,goal=0,cash=0,live=false,drive=true,angle=0,speed=0,view=0,time=0,heat=0,trail=[],cool=0,refresh=0
+let path=[],line,goal=0,cash=500,live=false,drive=true,angle=0,speed=0,view=0,time=0,heat=0,trail=[],cool=0,refresh=0
 const keys={},player=()=>drive?car:man
 // Restrict destinations to the connected street network.
 const connected=new Set([start])
 for(const node of connected)for(const [next] of node.next)connected.add(next)
 let custom=null,mapOpen=false
 const destination=()=>custom||stops[goal]
+let previousNode,previousTarget
 function gps(){
  const p=player().position,target=destination()
- path=route(nearest(p.x,p.z,connected),target);marker.position.set(target.x,15,target.z)
+ const node=nearest(p.x,p.z,connected)
+ if(previousNode===node&&previousTarget===target)return
+ previousNode=node;previousTarget=target
+ const ahead=path.indexOf(node)
+ path=ahead>=0&&path.at(-1)===target?path.slice(ahead):route(node,target);marker.position.set(target.x,15,target.z)
  if(line){scene.remove(line);line.geometry.dispose();line.material.dispose()}
- line=new T.Line(new T.BufferGeometry().setFromPoints(path.map(n=>new T.Vector3(n.x,.08,n.z))),new T.LineBasicMaterial({color:0x00ffce}));scene.add(line)
+ line=new T.Line(new T.BufferGeometry().setFromPoints(path.map(n=>new T.Vector3(n.x,.135,n.z))),new T.LineBasicMaterial({color:0x00ffce}));scene.add(line)
 }
 function reset(n){
  const p=player().position
@@ -291,15 +296,166 @@ function reset(n){
  const next=path[1]||n.next[0][0];angle=Math.atan2(next.x-n.x,next.z-n.z);player().rotation.y=angle
 }
 reset(start);terrain(car.position)
-const traffic=Array.from({length:32},(_,i)=>{
- const path=lanes[(i*17+2)%lanes.length]
- return {o:vehicle([0x263244,0xb73335,0x939ba8][i%3]),path,i:1,k:1}
-})
-for(const a of traffic)a.o.position.set(a.path[0].x,0,a.path[0].z)
+const shop={x:-58,z:775}
+const kiosk=new T.Group();scene.add(kiosk);kiosk.position.set(shop.x,0,shop.z)
+box(kiosk,0,1.8,-2,8,3.6,4,0x26374a)
+box(kiosk,0,3.65,-1.7,8.5,.25,5,0xf3fcff)
+box(kiosk,0,1.3,.05,6.8,2.4,.15,0x92c9dc)
+box(kiosk,0,1.2,.17,1.4,2.4,.13,0x162533)
+currentTile=kiosk;board('GUN SHOP',0,3.02,.16,7,1,0)
+
+let armed=false,ammo=0,attackDelay=0,hitTime=0,msg='',msgTime=0,stun=0,localEdges=[],lastPopulation=null
+const say=s=>{msg=s;msgTime=2.3}
+const arm=box(man,-.4,1.2,.19,.2,.22,.59,0xe05b1d)
+box(man,.39,1.1,0,.2,.62,.22,0xe05b1d)
+const pistol=box(man,-.4,1.36,.62,.15,.19,.48,0x172638)
+const flash=box(scene,0,0,0,.06,.06,1,0xffdb55)
+flash.visible=false
+const traffic=Array.from({length:24},(_,i)=>({o:vehicle([0x293848,0xb63839,0x819dba,0xe6e5dc,0xeab747,0x22585a][i%6]),pace:7+i%8}))
+const crowd=Array.from({length:68},(_,i)=>({i,position:new T.Vector3(),pace:1.1+(i%6)*.12,down:0}))
+const bodies=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshLambertMaterial(),crowd.length*7)
+bodies.frustumCulled=false;scene.add(bodies)
+const dummy=new T.Object3D(),tint=new T.Color()
+function drawPeople(){
+ let index=0
+ for(const a of crowd){
+  if(!a.edge)continue
+  const p=a.position,walk=a.down>0?0:Math.sin(time*8+a.i)*.19
+  function part(x,y,z,w,h,d,c){
+   dummy.position.set(p.x+x*Math.cos(a.rot)+z*Math.sin(a.rot),a.down>0?y*.48:y,p.z-x*Math.sin(a.rot)+z*Math.cos(a.rot))
+   dummy.rotation.y=a.rot;dummy.scale.set(w,a.down>0?h*.48:h,d);dummy.updateMatrix()
+   bodies.setMatrixAt(index,dummy.matrix);bodies.setColorAt(index++,tint.set(c))
+  }
+  const coat=[0xc94532,0x3e668c,0x217c81,0xdd9c39,0x69598e,0x395339,0x22273d][a.i%7]
+  part(0,1,0,.54,.79,.38,coat);part(0,1.55,0,.38,.38,.36,0xeab989)
+  part(0,1.78,0,.45,.22,.44,0x25304b)
+  for(const k of [-1,1]){
+   part(.14*k,.34,k*walk,.22,.68,.26,0x233145)
+   part(.33*k,1.05,-k*walk,.15,.58,.21,coat)
+  }
+ }
+ bodies.count=index;bodies.instanceMatrix.needsUpdate=true
+ if(bodies.instanceColor)bodies.instanceColor.needsUpdate=true
+}
+function onEdge(a){
+ const {a:v,b:w,width,d}=a.edge
+ const x=(w.x-v.x)/d,z=(w.z-v.z)/d
+ const offset=a.i===undefined?-width*.21*a.dir:(width/2+1.25)*a.side
+ a.rot=Math.atan2(x*a.dir,z*a.dir)
+ a.position.set(v.x+x*a.along+z*offset,0,v.z+z*a.along-x*offset)
+ if(a.o)a.o.rotation.y=a.rot
+}
+function populate(p,dt){
+ if(!lastPopulation||distance(p,lastPopulation)>65){
+  lastPopulation=p.clone();localEdges=[]
+  for(const t of active)for(const e of t.edges)if(e.d>7&&segment(e.a.x,e.a.z,e.b.x,e.b.z,p)<190**2)localEdges.push(e)
+ }
+ for(const a of [...traffic,...crowd]){
+  if(a.o)a.position=a.o.position
+  if(a.down>0){a.down-=dt;continue}
+  if(!a.edge||distance(a.position,p)>245){
+   a.edge=null
+   if(a.o)a.o.visible=false
+   for(let j=0;j<12&&localEdges.length;j++){
+    a.edge=localEdges[Math.floor(Math.random()*localEdges.length)]
+    a.along=Math.random()*a.edge.d;a.dir=Math.random()<.5?1:-1;a.side=Math.random()<.5?1:-1
+    onEdge(a)
+    if(distance(a.position,p)>(a.o?24:9)&&distance(a.position,p)<220&&(!a.o||!traffic.some(b=>b!==a&&b.edge&&distance(b.position,a.position)<7)))break
+    a.edge=null
+   }
+   if(!a.edge)continue
+   if(a.o)a.o.visible=true
+  }
+  a.along+=a.dir*dt*a.pace
+  if(a.along<0||a.along>a.edge.d){
+   const end=a.dir>0?a.edge.b:a.edge.a
+   const candidates=localEdges.filter(e=>e!==a.edge&&(e.a===end||e.b===end))
+   if(candidates.length){
+    a.edge=candidates[Math.floor(Math.random()*candidates.length)]
+    a.dir=a.edge.a===end?1:-1
+   }else a.dir*=-1
+   a.along=a.dir>0?0:a.edge.d
+  }
+  onEdge(a)
+  if(a.o&&drive&&cool<=0&&Math.abs(speed)>4&&distance(a.position,p)<2.7){
+   speed*=-.25;cool=4;wanted(14)
+  }
+ }
+ drawPeople()
+}
+function wanted(seconds){
+ if(heat<=0){
+  const p=player().position
+  cop.position.copy(p);cop.position.x+=42*Math.sin(angle);cop.position.z+=42*Math.cos(angle)
+  trail=[];stun=0
+ }
+ heat=Math.max(heat,seconds)
+}
+function buy(){
+ if(mapOpen)return
+ if(drive||distance(man.position,shop)>17)return say('Пешком подойди к Gun Shop')
+ const price=armed?100:500
+ if(cash<price)return say('Не хватает денег')
+ cash-=price;ammo+=12;armed=true;say('Пистолет · +12 патронов')
+}
+function action(shoot){
+ if(drive||attackDelay>0||mapOpen)return
+ if(shoot&&(!armed||!ammo))return say('Зайди в Gun Shop за пистолетом и патронами')
+ attackDelay=shoot?.32:.5;hitTime=.17
+ const p=man.position
+ let range=shoot?48:2.6,target=null
+ const candidates=crowd.filter(a=>a.edge&&a.down<=0)
+ if(heat>0)candidates.push(cop)
+ for(const a of candidates){
+  const x=a.position.x-p.x,z=a.position.z-p.z,d=Math.hypot(x,z)
+  const front=x*Math.sin(angle)+z*Math.cos(angle)
+  if(d<range&&front>(shoot?.94:.05)*d){
+   const blocked=walls.some(([X,Z,U,V])=>{
+    const f=x*(V-Z)-z*(U-X)
+    if(!f)return false
+    const t=((X-p.x)*(V-Z)-(Z-p.z)*(U-X))/f
+    const b=((X-p.x)*z-(Z-p.z)*x)/f
+    return t>0&&t<1&&b>=0&&b<=1
+   })
+   if(!blocked){range=d;target=a}
+  }
+ }
+ if(shoot){
+  ammo--;wanted(26)
+  const theta=target?Math.atan2(target.position.x-p.x,target.position.z-p.z):angle
+  flash.position.set(p.x+Math.sin(theta)*range/2,1.32,p.z+Math.cos(theta)*range/2)
+  flash.rotation.y=theta;flash.scale.z=range;flash.visible=true
+ }
+ if(target===cop){stun=3.5;say('Патруль остановлен на 3 секунды')}
+ else if(target){target.down=4;wanted(24);say('Вызван патруль')}
+ else if(!shoot)say('Подойди ближе к прохожему')
+}
+function interactions(dt){
+ attackDelay-=dt;hitTime-=dt;msgTime-=dt;stun-=dt
+ if(hitTime<.09)flash.visible=false
+ pistol.visible=armed;arm.position.z=hitTime>0?.55:.19
+ $('actions').hidden=drive
+ const nearby=!drive&&distance(man.position,shop)<=17
+ $('buy').hidden=!nearby
+ $('buy').textContent=armed?'Патроны 100 ₽':'Пистолет 500 ₽'
+ $('shoot').hidden=!armed
+ if(!drive&&keys.g)action(true)
+}
+$('punch').onclick=()=>action(false)
+$('shoot').onclick=()=>action(true)
+$('buy').onclick=buy
 function enter(){
- if(Math.abs(speed)>2)return
- if(drive){man.position.copy(car.position);man.position.x+=2*Math.cos(angle);man.position.z-=2*Math.sin(angle)}
- else if(distance(man.position,car.position)>5)return
+ if(!live||mapOpen)return
+ if(Math.abs(speed)>2)return say('Остановись, чтобы выйти')
+ if(drive){
+  let free=false
+  for(const side of [1,-1]){
+   man.position.copy(car.position);man.position.x+=side*2*Math.cos(angle);man.position.z-=side*2*Math.sin(angle)
+   if(!walls.some(w=>segment(...w,man.position)<.2)){free=true;break}
+  }
+  if(!free)return say('Нет места для выхода')
+ }
+ else if(distance(man.position,car.position)>5)return say('Подойди к оранжевой машине')
  else angle=car.rotation.y
  speed=0;drive=!drive;document.querySelector('[data-k=e]').textContent=drive?'Выйти':'Сесть';gps()
 }
@@ -307,25 +463,30 @@ const key=e=>({ArrowUp:'w',ArrowDown:'s',ArrowLeft:'a',ArrowRight:'d',Space:'bra
 onkeydown=e=>{if(!live)return;let k=key(e);if(e.repeat)return
  if(k==='m'||(mapOpen&&e.code==='Escape')){showMap(!mapOpen);return}
  if(mapOpen)return
- keys[k]=true;if(k==='r')reset();if(k==='e')enter();if(k==='c')view=1-view}
+ keys[k]=true;if(k==='f')action(false);if(k==='b')buy();if(k==='r')reset();if(k==='e')enter();if(k==='c')view=1-view}
 onkeyup=e=>keys[key(e)]=false
 onblur=()=>Object.keys(keys).forEach(k=>keys[k]=false)
 for(const b of document.querySelectorAll('#pad button')){
  let k=b.dataset.k;b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);keys[k]=true;if(k==='e')enter()};b.onpointerup=b.onpointercancel=b.onlostpointercapture=()=>keys[k]=false
 }
-$('go').onclick=()=>{live=true;$('intro').remove();$('reset').style.display='block';$('openMap').style.display='block'}
+$('go').onclick=()=>{
+ const location=pins[$('spawn').value]
+ reset(location?nearest(...location,connected):start);terrain(car.position);refresh=0
+ live=true;$('intro').remove();$('reset').style.display='block';$('openMap').style.display='block'}
 $('reset').onclick=()=>reset()
 function segment(x,z,X,Z,p){
  const dx=X-x,dz=Z-z,k=Math.min(1,Math.max(0,((p.x-x)*dx+(p.z-z)*dz)/(dx*dx+dz*dz||1)))
  return (x+dx*k-p.x)**2+(z+dz*k-p.z)**2
 }
-let street=''
+let street='',steer=0
 function step(dt){
  const o=player(),p=o.position,u=Number(!!keys.w)-Number(!!keys.s),turn=Number(!!keys.a)-Number(!!keys.d)
  speed=drive?Math.max(-10,Math.min(38,(speed+u*13*dt)*Math.exp(-dt*(keys.brake?6:u?.18:1)))):u*5
- angle+=turn*dt*(drive?Math.max(-1,Math.min(1,speed/3))*1.65:2.6)
+ steer=drive?steer+(turn-steer)*(1-Math.exp(-11*dt)):turn
+ angle+=steer*dt*(drive?Math.max(-1,Math.min(1,speed/3))*1.65:2.6)
  o.rotation.y=angle;const old=p.clone()
  p.x+=Math.sin(angle)*speed*dt;p.z+=Math.cos(angle)*speed*dt
+ if(Math.abs(p.x-shop.x)<4.4&&p.z>770.6&&p.z<775.4){p.copy(old);speed=0}
  for(const [x,z,X,Z] of walls){
  if(segment(x,z,X,Z,p)<(drive?2:.12)){p.copy(old);speed*=-.2;break}
  }
@@ -335,22 +496,13 @@ function step(dt){
   for(const {a,b,name} of edges)if(name){let d=segment(a.x,a.z,b.x,b.z,p);if(d<best){street=name;best=d}}
   if(best>150**2)street='Вне основной дороги'
  }
- for(const a of traffic){
- const n=a.path[a.i],v=a.o.position,dir=Math.atan2(n.x-v.x,n.z-v.z)
- a.o.rotation.y=dir;v.x+=Math.sin(dir)*dt*9;v.z+=Math.cos(dir)*dt*9
- if(distance(v,n)<.6){if(a.i===0||a.i===a.path.length-1)a.k*=-1;a.i+=a.k}
- if(drive&&cool<=0&&distance(v,p)<3.3){
- speed*=-.4;cool=3
- if(heat<=0){cop.position.copy(p);cop.position.x-=32*Math.sin(angle);cop.position.z-=32*Math.cos(angle);trail=[]}
- heat=14
- }
- }
+ populate(p,dt);interactions(dt)
  if(heat>0){
  heat-=dt;const q=cop.position;if(!trail.length||distance(trail.at(-1),p)>2)trail.push(p.clone())
- const a=cop.rotation.y=Math.atan2(trail[0].x-q.x,trail[0].z-q.z);q.x+=Math.sin(a)*dt*17;q.z+=Math.cos(a)*dt*17
+ const a=cop.rotation.y=Math.atan2(trail[0].x-q.x,trail[0].z-q.z);if(stun<=0){q.x+=Math.sin(a)*dt*14;q.z+=Math.cos(a)*dt*14}
  if(distance(q,trail[0])<1)trail.shift()
  siren.material.color.set(Math.sin(time*20)>0?0xff0000:0x0044ff)
- if(distance(q,p)<3){heat=0;cash=Math.max(0,cash-300);speed=0}
+ if(stun<=0&&distance(q,p)<3){heat=0;cash=Math.max(0,cash-300);speed=0;say('Патруль задержал тебя · штраф 300 ₽')}
  }
  if(custom){if(distance(p,custom)<12){custom=null;gps()}}
  else if(drive&&heat<=0&&distance(p,stops[goal])<12){cash+=500;goal=(goal+1)%stops.length;gps()}
@@ -427,12 +579,21 @@ function ui(p){
  }
  if(!live)return
  addresses(p)
+ if(msgTime>0||!drive){
+  g.fillStyle='#0b1c34ee';g.fillRect(12,107,Math.min(W-24,350),31)
+  g.fillStyle='#fff';g.font='bold 13px system-ui'
+  g.fillText(msgTime>0?msg:'F · Удар   B · Магазин   '+(armed?'G · Огонь   '+ammo+' патр.':'Gun Shop · '+Math.round(distance(p,shop))+' м'),21,127,W-45)
+ }
+ if(!drive){g.fillStyle='white';g.fillRect(W/2-2,H/2-2,4,4)}
  const r=Math.min(88,W*.19,H*.17)
  g.save();g.translate(r+16,H-r-116);g.beginPath();g.arc(0,0,r,0,7);g.fillStyle='#0a1c31ed';g.fill();g.clip()
  g.rotate(angle+Math.PI);g.scale(.9,.9)
  mini(p);g.drawImage(atlas,ax-p.x-320,az-p.z-320)
  g.beginPath();g.moveTo(0,0);for(const n of path)g.lineTo(n.x-p.x,n.z-p.z)
  g.lineWidth=4;g.strokeStyle='#52ffdb';g.stroke()
+ g.fillStyle='#ffcc55';g.fillRect(shop.x-p.x-4,shop.z-p.z-4,8,8)
+ if(!drive){g.fillStyle='#ff7433';g.fillRect(car.position.x-p.x-4,car.position.z-p.z-4,8,8)}
+ if(heat>0){g.fillStyle='#ff3344';g.fillRect(cop.position.x-p.x-4,cop.position.z-p.z-4,8,8)}
  g.restore()
  g.fillStyle='#fff';g.font='bold 20px system-ui';g.fillText('▲',r+7,H-r-109)
  g.fillStyle='#071c32e8';g.fillRect(12,12,Math.min(W-96,325),90)
@@ -454,7 +615,7 @@ function animate(ms){
 }
 requestAnimationFrame(animate)
 
-const pins={'Аэропорт':[-6446,1890],'Гудзон':[103,-2705],'ТРЦ Проспект':[701,557],'Богоявленский собор':[-557,805],'Храм Серафима':[405,-2156],'Вокзал':[953,22],'Лимбяяха':districts['Лимбяяха'],'Коротчаево':districts['Коротчаево']}
+const pins={'Gun Shop':[-58,775],'Аэропорт':[-6446,1890],'Гудзон':[103,-2705],'ТРЦ Проспект':[701,557],'Богоявленский собор':[-557,805],'Храм Серафима':[405,-2156],'Вокзал':[953,22],'Лимбяяха':districts['Лимбяяха'],'Коротчаево':districts['Коротчаево']}
 const overview={'Северная часть':[0,-3200],'Южная часть':[0,700],'Аэропорт':pins['Аэропорт'],'Лимбяяха':pins['Лимбяяха'],'Коротчаево':pins['Коротчаево']}
 const chart=$('cityMap'),pen=chart.getContext('2d')
 let cx=0,cz=0,zoom=.4,drag=null,chosen=null,preview=[]
