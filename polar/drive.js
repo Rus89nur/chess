@@ -322,8 +322,11 @@ function drawPeople(){
   if(!a.edge)continue
   const p=a.position,walk=a.down>0?0:Math.sin(time*8+a.i)*.19
   function part(x,y,z,w,h,d,c){
-   dummy.position.set(p.x+x*Math.cos(a.rot)+z*Math.sin(a.rot),a.down>0?y*.48:y,p.z-x*Math.sin(a.rot)+z*Math.cos(a.rot))
-   dummy.rotation.y=a.rot;dummy.scale.set(w,a.down>0?h*.48:h,d);dummy.updateMatrix()
+   if(a.down>0){
+    z+=y-.86;y=.25;const original=h;h=d;d=original
+   }
+   dummy.position.set(p.x+x*Math.cos(a.rot)+z*Math.sin(a.rot),y,p.z-x*Math.sin(a.rot)+z*Math.cos(a.rot))
+   dummy.rotation.y=a.rot;dummy.scale.set(w,h,d);dummy.updateMatrix()
    bodies.setMatrixAt(index,dummy.matrix);bodies.setColorAt(index++,tint.set(c))
   }
   const coat=[0xc94532,0x3e668c,0x217c81,0xdd9c39,0x69598e,0x395339,0x22273d][a.i%7]
@@ -346,6 +349,7 @@ function onEdge(a){
  if(a.o)a.o.rotation.y=a.rot
 }
 function populate(p,dt){
+ if(shared){followWorld(dt);collisions(p);drawPeople();return}
  if(!lastPopulation||distance(p,lastPopulation)>65){
   lastPopulation=p.clone();localEdges=[]
   for(const t of active)for(const e of t.edges)if(e.d>7&&segment(e.a.x,e.a.z,e.b.x,e.b.z,p)<190**2)localEdges.push(e)
@@ -377,11 +381,37 @@ function populate(p,dt){
    a.along=a.dir>0?0:a.edge.d
   }
   onEdge(a)
-  if(a.o&&drive&&cool<=0&&Math.abs(speed)>4&&distance(a.position,p)<2.7){
+ }
+ collisions(p);drawPeople()
+}
+const marks=Array.from({length:16},()=>{
+ const o=new T.Mesh(new T.CircleGeometry(.5,12),new T.MeshBasicMaterial({color:0x9b1424,transparent:true,opacity:.88,depthWrite:false}))
+ o.rotation.x=-Math.PI/2;o.visible=false;scene.add(o);return {o,life:0}
+})
+let markId=0
+function injure(a,local=true){
+ a.down=4
+ const m=marks[markId++%marks.length];m.life=6;m.o.visible=true
+ m.o.position.set(a.position.x,.09,a.position.z)
+ if(local){
+  wanted(26);say('Вызван патруль')
+  if(online)send({type:'hit',i:a.i,p:[a.position.x,a.position.z,a.rot]})
+ }
+}
+function collisions(p){
+ if(!drive||Math.abs(speed)<3)return
+ for(const a of crowd){
+  if(!a.edge||a.down>0)continue
+  const x=a.position.x-p.x,z=a.position.z-p.z
+  if(Math.abs(x*Math.cos(angle)-z*Math.sin(angle))<1.23&&Math.abs(x*Math.sin(angle)+z*Math.cos(angle))<2.45){
+   injure(a);speed*=.83
+  }
+ }
+ for(const a of traffic){
+  if(a.edge&&cool<=0&&Math.abs(speed)>4&&distance(a.position,p)<2.7){
    speed*=-.25;cool=4;wanted(14)
   }
  }
- drawPeople()
 }
 function wanted(seconds){
  if(heat<=0){
@@ -427,10 +457,13 @@ function action(shoot){
   flash.rotation.y=theta;flash.scale.z=range;flash.visible=true
  }
  if(target===cop){stun=3.5;say('Патруль остановлен на 3 секунды')}
- else if(target){target.down=4;wanted(24);say('Вызван патруль')}
+ else if(target)injure(target)
  else if(!shoot)say('Подойди ближе к прохожему')
 }
 function interactions(dt){
+ for(const m of marks)if(m.life>0){
+  m.life-=dt;m.o.material.opacity=Math.max(0,Math.min(.88,m.life));m.o.visible=m.life>0
+ }
  attackDelay-=dt;hitTime-=dt;msgTime-=dt;stun-=dt
  if(hitTime<.09)flash.visible=false
  pistol.visible=armed;arm.position.z=hitTime>0?.55:.19
@@ -469,9 +502,13 @@ onblur=()=>Object.keys(keys).forEach(k=>keys[k]=false)
 for(const b of document.querySelectorAll('#pad button')){
  let k=b.dataset.k;b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);keys[k]=true;if(k==='e')enter()};b.onpointerup=b.onpointercancel=b.onlostpointercapture=()=>keys[k]=false
 }
-$('go').onclick=()=>{
+$('go').onclick=()=>startDrive()
+function startDrive(){
  const location=pins[$('spawn').value]
- reset(location?nearest(...location,connected):start);terrain(car.position);refresh=0
+ reset(location?nearest(...location,connected):start);if(online&&!host){
+  car.position.x-=6*Math.sin(angle);car.position.z-=6*Math.cos(angle)
+ }
+ terrain(car.position);refresh=0
  live=true;$('intro').remove();$('reset').style.display='block';$('openMap').style.display='block'}
 $('reset').onclick=()=>reset()
 function segment(x,z,X,Z,p){
@@ -592,10 +629,15 @@ function ui(p){
  g.beginPath();g.moveTo(0,0);for(const n of path)g.lineTo(n.x-p.x,n.z-p.z)
  g.lineWidth=4;g.strokeStyle='#52ffdb';g.stroke()
  g.fillStyle='#ffcc55';g.fillRect(shop.x-p.x-4,shop.z-p.z-4,8,8)
+ if(remote){
+  const b=buddyPos(),k=Math.min(1,(r-10)/(.9*distance(b,p)||1))
+  g.fillStyle='#22ebff';g.fillRect((b.x-p.x)*k-5,(b.z-p.z)*k-5,10,10)
+ }
  if(!drive){g.fillStyle='#ff7433';g.fillRect(car.position.x-p.x-4,car.position.z-p.z-4,8,8)}
  if(heat>0){g.fillStyle='#ff3344';g.fillRect(cop.position.x-p.x-4,cop.position.z-p.z-4,8,8)}
  g.restore()
  g.fillStyle='#fff';g.font='bold 20px system-ui';g.fillText('▲',r+7,H-r-109)
+ if(remote){g.fillStyle='#082334ee';g.fillRect(12,143,156,26);g.fillStyle='#57faff';g.font='bold 14px system-ui';g.fillText('Друг · '+Math.round(distance(p,buddyPos()))+' м',22,161)}
  g.fillStyle='#071c32e8';g.fillRect(12,12,Math.min(W-96,325),90)
  g.fillStyle='#69ffdf';g.font='bold 12px system-ui';g.fillText('НОВЫЙ УРЕНГОЙ    /    '+cash+' ₽',24,34)
  g.fillStyle='white';g.font='bold 16px system-ui';g.fillText(street||'Ленинградский проспект',24,60,W-126)
@@ -605,6 +647,7 @@ function ui(p){
 let last=0
 function animate(ms){
  let dt=Math.min(.04,(ms-last)/1000);last=ms;time+=dt
+ if(live)sync(ms,dt)
  if(mapOpen){requestAnimationFrame(animate);return}
  if(live)step(dt)
  man.visible=!drive;cop.visible=heat>0
@@ -656,7 +699,7 @@ function drawMap(){
  if(zoom>1.3)for(const sign of signs){
   const v=sign.anchors[0];pen.fillStyle='#a5c2d4';pen.fillText(sign.text.split(', ').pop(),sx(v.x),sy(v.z))
  }
- for(const [n,col,msg] of [[chosen,'#60ffda','Цель'],[p,'#ffb54d','Ты']]){
+ for(const [n,col,msg] of [...(remote?[[buddyPos(),'#22ebff','Друг']]:[]),[chosen,'#60ffda','Цель'],[p,'#ffb54d','Ты']]){
   pen.beginPath();pen.arc(sx(n.x),sy(n.z),8,0,7);pen.fillStyle=col;pen.fill()
   pen.strokeStyle='#071425';pen.strokeText(msg,sx(n.x),sy(n.z)-15);pen.fillText(msg,sx(n.x),sy(n.z)-15)
  }
@@ -725,3 +768,121 @@ chart.onpointerup=e=>{
 }
 chart.onpointercancel=()=>{drag=null;gap=0;fingers.clear()}
 onresize=()=>{resize();if(mapOpen)drawMap()}
+
+// Shared street simulation near the host. Players keep their own car, cash and wanted level.
+const buddyCar=vehicle(0x14cede),buddyCop=vehicle(0xe4efff),buddyMan=man.clone()
+scene.add(buddyMan)
+buddyMan.children[0].material=new T.MeshLambertMaterial({color:0x00cddd})
+box(buddyCop,0,1.78,0,1.3,.19,.3,0x125fff)
+const friend={car:buddyCar,man:buddyMan,cop:buddyCop}
+for(const o of Object.values(friend))o.visible=false
+let peer=null,wire=null,host=false,online=false,remote=null,shared=false,roomTimer,version=0,lastSent=0,worldFrame=null
+const lobby=$('lobby'),info=$('info')
+const list=[...crowd,...traffic]
+function stopRoom(message){
+ version++;clearTimeout(roomTimer)
+ const old=peer;peer=null;wire=null;online=false;remote=null;worldFrame=null;shared=false
+ if(old)old.destroy()
+ for(const o of Object.values(friend))o.visible=false
+ for(const a of list)if(a.edge===true)a.edge=null
+ if(live){say('Друг отключился · продолжаешь один');return}
+ info.textContent=message
+ $('make').disabled=$('join').disabled=$('spawn').disabled=false
+}
+function send(data){if(wire?.open)wire.send(data)}
+function room(create){
+ const code=create?String(100000+crypto.getRandomValues(new Uint32Array(1))[0]%900000):$('code').value.trim()
+ if(!/^\d{6}$/.test(code)){info.textContent='Введи шесть цифр';return}
+ stopRoom('Подключение…');host=create
+ const token=version,id='polar89-duo-v1-'+code
+ const fail=msg=>{if(token===version)stopRoom(msg)}
+ $('make').disabled=$('join').disabled=$('spawn').disabled=true
+ roomTimer=setTimeout(()=>fail('Нет ответа. Проверь сеть и повтори.'),20000)
+ try{
+ const server=peer=new Peer(create?id:undefined,{debug:0})
+ function attach(conn){
+  if(token!==version||wire){conn.close();return}
+  wire=conn
+  clearTimeout(roomTimer);roomTimer=setTimeout(()=>fail('Соединение не установлено. Попробуй другую сеть.'),20000)
+  conn.on('error',()=>fail('Ошибка связи. Попробуй другую сеть.'))
+  conn.on('close',()=>fail('Соединение закрыто'))
+  conn.on('open',()=>{
+   if(token!==version)return
+   clearTimeout(roomTimer)
+   roomTimer=setTimeout(()=>fail('Нет ответа от друга'),12000)
+   if(create)send({type:'spawn',place:$('spawn').value})
+  })
+  conn.on('data',d=>{
+   if(token!==version||!d)return
+   if(!live&&!create&&d.type==='spawn'&&typeof d.place==='string'){
+    $('spawn').value=d.place
+    send({type:'ready'});return
+   }else if(!live&&create&&d.type==='ready'){send({type:'start'})}
+   else if(!live&&!create&&d.type==='start'){clearTimeout(roomTimer)}
+   else if(live){receive(d);return}
+   else return
+   clearTimeout(roomTimer);online=true;startDrive()
+  })
+ }
+ server.on('connection',conn=>{if(create)attach(conn);else conn.close()})
+ server.on('error',e=>fail(e.type==='peer-unavailable'?'Комната не найдена. Проверь код.':'Нет соединения. Создай комнату заново.'))
+ server.on('open',()=>{
+  if(token!==version)return
+  if(create){clearTimeout(roomTimer);info.textContent='Код '+code+' · Ждём друга';$('code').value=code}
+  else attach(server.connect(id,{reliable:true,serialization:'json'}))
+ })
+ server.on('disconnected',()=>{if(token===version&&!wire?.open)fail('Связь прервалась. Попробуй ещё раз.')})
+ }catch{fail('Сетевая игра недоступна в этом браузере')}
+}
+$('duo').onclick=()=>{lobby.hidden=false;$('go').hidden=$('duo').hidden=$('keys').hidden=true}
+$('back').onclick=()=>{stopRoom('');lobby.hidden=true;$('go').hidden=$('duo').hidden=$('keys').hidden=false}
+$('code').oninput=e=>{e.target.value=e.target.value.replace(/\D/g,'').slice(0,6)}
+$('make').onclick=()=>room(true)
+$('join').onclick=()=>room(false)
+function point(o){return [o.position.x,o.position.z,o.rotation.y]}
+function validPoint(a){return Array.isArray(a)&&a.length===3&&a.every(v=>Number.isFinite(v)&&Math.abs(v)<150000)}
+function receive(d){
+ if(d.type==='hit'&&Number.isInteger(d.i)&&validPoint(d.p)){
+  const a=crowd[d.i]
+  if(a&&a.edge&&distance(a.position,{x:d.p[0],z:d.p[1]})<9)injure(a,false)
+  return
+ }
+ if(d.type!=='frame'||!validPoint(d.car)||!validPoint(d.man)||!validPoint(d.cop))return
+ remote=d
+ if(!host&&Array.isArray(d.world)&&d.world.length===list.length)worldFrame=d.world
+}
+function smooth(o,data,alpha){
+ const [x,z,r]=data
+ const k=Math.hypot(o.position.x-x,o.position.z-z)>12?1:alpha
+ o.position.x+=(x-o.position.x)*k;o.position.z+=(z-o.position.z)*k
+ o.rotation.y+=Math.atan2(Math.sin(r-o.rotation.y),Math.cos(r-o.rotation.y))*k
+}
+function buddyPos(){return remote?.foot?buddyMan.position:buddyCar.position}
+function sync(ms,dt){
+ if(!online)return
+ if(remote){
+  const k=1-Math.exp(-dt*20)
+  for(const key of ['car','man','cop'])smooth(friend[key],remote[key],k)
+  buddyCar.visible=true;buddyMan.visible=!!remote.foot;buddyCop.visible=!!remote.wanted
+  const nearby=!host&&worldFrame&&distance(buddyPos(),player().position)<175
+  if(shared&&!nearby){for(const a of list)a.edge=null;worldFrame=null}
+  shared=!!nearby
+ }
+ if(ms-lastSent<65||!wire?.open||wire.dataChannel?.bufferedAmount>48000)return
+ lastSent=ms
+ const frame={type:'frame',car:point(car),man:point(man),cop:point(cop),foot:!drive,wanted:heat>0}
+ if(host&&(!remote||distance(player().position,buddyPos())<220))frame.world=list.map(a=>a.edge?[+a.position.x.toFixed(2),+a.position.z.toFixed(2),+a.rot.toFixed(2),a.down>0]:null)
+ send(frame)
+}
+function followWorld(dt){
+ for(let i=0;i<list.length;i++){
+  const a=list[i],v=worldFrame[i]
+  if(a.o)a.position=a.o.position
+  if(!Array.isArray(v)||!validPoint(v.slice(0,3))){a.edge=null;if(a.o)a.o.visible=false;continue}
+  const k=a.edge&&Math.hypot(a.position.x-v[0],a.position.z-v[1])<10?1-Math.exp(-dt*22):1
+  a.position.x+=(v[0]-a.position.x)*k;a.position.z+=(v[1]-a.position.z)*k
+  a.rot=v[2];a.edge=true
+  if(a.o){a.o.visible=true;a.o.rotation.y=a.rot}
+  else a.down=v[3]?.23:Math.max(0,(a.down||0)-dt)
+ }
+}
