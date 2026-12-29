@@ -106,6 +106,19 @@ let baseY=null
 
 let batches={}
 function tri(type,color,a,b,c){
+ if(type==='water'){
+  const mesh=batches.water??={p:[],indices:[],lookup:new Map()}
+  for(const [x,y,z] of [a,b,c]){
+   const key=Math.round(x*100)*10000000+Math.round(z*100)
+   let index=mesh.lookup.get(key)
+   if(index===undefined){
+    index=mesh.p.length/3;mesh.lookup.set(key,index)
+    mesh.p.push(x,y+elevation(x,z),z)
+   }
+   mesh.indices.push(index)
+  }
+  return
+ }
  const m=batches[type]??={p:[],uv:[],rgb:[]},col=new T.Color(color)
  for(const [x,y,z,u=0,v=0] of [a,b,c]){m.p.push(x,y+(baseY??elevation(x,z)),z);m.uv.push(u,v);m.rgb.push(col.r,col.g,col.b)}
 }
@@ -114,7 +127,8 @@ function conform(a,b,c,color,depth=0){
  const mid=(p,q)=>p.map((v,i)=>(v+q[i])/2)
  const sq=(p,q)=>(p[0]-q[0])**2+(p[2]-q[2])**2
  const d=[sq(a,b),sq(b,c),sq(c,a)],maximum=Math.max(...d)
- if(depth>=10||maximum<=14**2){tri('flat',color,a,b,c);return}
+ const wet=season!=='winter'&&color===colors[3]
+ if(depth>=10||maximum<=(wet?3.5:14)**2){tri(wet?'water':'flat',color,a,b,c);return}
  if(d[1]===maximum)[a,b,c]=[b,c,a]
  else if(d[2]===maximum)[a,b,c]=[c,a,b]
  const m=mid(a,b)
@@ -276,13 +290,15 @@ function vertex(x,z){
 function strip(a,b,w,y,col,offset=0){
  const d=Math.hypot(a.x-b.x,a.z-b.z)||1,nx=(b.z-a.z)/d,nz=(a.x-b.x)/d
  const v=(p,k)=>[p.x+nx*k,y,p.z+nz*k]
- const n=Math.ceil(d/8),m=Math.ceil(w/5)
+ const wet=season!=='winter'&&col===colors[3]
+ const spacing=wet?(w>50?5:2):8
+ const n=Math.ceil(d/spacing),m=Math.ceil(w/(wet?spacing/2:5))
  for(let i=0;i<n;i++){
   const at=k=>({x:a.x+(b.x-a.x)*k/n,z:a.z+(b.z-a.z)*k/n})
   const A=at(i),B=at(i+1)
   for(let j=0;j<m;j++){
    const l=offset-w+2*w*j/m,r=l+2*w/m
-   quad('flat',col,v(A,l),v(A,r),v(B,r),v(B,l))
+   quad(wet?'water':'flat',col,v(A,l),v(A,r),v(B,r),v(B,l))
   }
  }
 }
@@ -385,7 +401,7 @@ function landscape(t){
   const r=width*.5
   for(let i=0;i<8;i++){
    const v=k=>[a.x+Math.cos(k*Math.PI/4)*r,-.13,a.z+Math.sin(k*Math.PI/4)*r]
-   tri('flat',colors[3],[a.x,-.13,a.z],v(i),v(i+1))
+   conform([a.x,-.13,a.z],v(i),v(i+1),colors[3])
   }
  }
  for(const {a,b,width} of t.foot)strip(a,b,width/2,-.059,colors[6])
@@ -404,6 +420,176 @@ function landscape(t){
   }
  }
 }
+
+// Fixed world phases let separate tiles share the same wave field.
+const waveClock={value:0},waterLight={value:1},waterColor={value:new T.Color()},sunDir={value:new T.Vector3()}
+// Analytic single scattering approximation, shared by sky and water reflections.
+const atmosphere=`
+vec3 skyRadiance(vec3 dir){
+ float up=clamp(dir.y,0.,1.);
+ float mu=clamp(dot(dir,uSun),-1.,1.);
+ float rayleigh=.75*(1.+mu*mu);
+ float g=.79;
+ float mie=(1.-g*g)/pow(max(.01,1.+g*g-2.*g*mu),1.5);
+ float airMass=1./max(.09,up+.09);
+ vec3 scatter=1.-exp(-vec3(.055,.122,.255)*airMass);
+ float daylight=smoothstep(-.12,.06,uSun.y);
+ vec3 sunlight=exp(-vec3(.015,.083,.20)/max(.055,uSun.y+.05));
+ vec3 base=mix(uSky,vec3(.012,.07,.21)+scatter*rayleigh*.81,smoothstep(0.,.54,up)*uDay);
+ vec3 halo=sunlight*(.018*mie+2.6*smoothstep(.99978,.99996,mu))*daylight;
+ return base+halo;
+}`
+const domeSky=new T.Mesh(new T.SphereGeometry(550,32,20),new T.ShaderMaterial({
+ side:T.BackSide,depthWrite:false,
+ uniforms:{uDay:waterLight,uSun:sunDir,uSky:{value:scene.background}},
+ vertexShader:`varying vec3 vRay;
+ void main(){vRay=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+ fragmentShader:`uniform float uDay;uniform vec3 uSun,uSky;varying vec3 vRay;
+ ${atmosphere}
+ void main(){
+  gl_FragColor=vec4(skyRadiance(normalize(vRay)),1.);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+ }`
+}))
+domeSky.renderOrder=-100;scene.add(domeSky)
+const fxTime={value:0},fxCenter={value:new T.Vector3()},fxDrive={value:new T.Vector3()},fxWinter={value:1}
+function particles(kind,count){
+ const geo=new T.BufferGeometry(),seeds=new Float32Array(count*3)
+ for(let i=0;i<seeds.length;i++)seeds[i]=Math.random()
+ geo.setAttribute('position',new T.BufferAttribute(seeds,3))
+ const material=new T.ShaderMaterial({
+  transparent:true,depthWrite:false,
+  uniforms:{uTime:fxTime,uDay:waterLight,uCenter:fxCenter,uDrive:fxDrive,uIce:fxWinter,uKind:{value:kind}},
+  vertexShader:`
+  uniform float uTime,uDay,uKind,uIce;
+  uniform vec3 uCenter,uDrive;
+  varying vec4 vTint;
+  void main(){
+   vec3 s=position;
+   vec3 world;
+   float size;
+   vec3 tint=vec3(.91,.97,1.);
+   float alpha;
+   if(uKind<.5){
+    vec3 fall=vec3(.9+.45*s.y,-1.45-1.6*s.x,.42);
+    vec3 span=vec3(48.,27.,48.);
+    vec3 drift=fall*uTime+vec3(sin(s.z*18.+uTime)*.32,0.,0.);
+    vec3 local=mod(s*span+drift-uCenter+span*.5,span)-span*.5;
+    world=uCenter+local;
+    alpha=.84*(1.-smoothstep(15.,23.,length(local.xz)));
+    size=23.+26.*s.y;
+   }else if(uKind<1.5){
+    float age=fract(s.y+uTime*1.35);
+    vec2 side=vec2(uDrive.y,-uDrive.x);
+    vec2 offset=side*((s.z>.5?1.:-1.)*(.92+age*s.x*1.8));
+    world=uCenter+vec3(offset.x,.23+age*(.5+s.x),offset.y);
+    world.xz-=uDrive.xy*(2.1+age*min(11.,abs(uDrive.z)*.64));
+    tint=mix(vec3(.64,.50,.31),tint,uIce);
+    size=36.+age*128.;
+    alpha=.34*(1.-age)*smoothstep(3.,16.,abs(uDrive.z));
+   }else{
+    float age=fract(s.z+uTime*1.6);
+    world=modelMatrix[3].xyz+vec3((s.x-.5)*6.,age*(1.-age)*(1.+s.x),s.y-.5);
+    alpha=.67*(1.-age);
+    size=39.;
+   }
+   vec4 eye=viewMatrix*vec4(world,1.);
+   gl_Position=projectionMatrix*eye;
+   gl_PointSize=clamp(size/max(1.,-eye.z),1.,30.);
+   vTint=vec4(tint*(.29+.71*uDay),alpha*smoothstep(.9,2.4,-eye.z));
+  }`,
+  fragmentShader:`varying vec4 vTint;
+  void main(){
+   float a=1.-smoothstep(.05,.5,length(gl_PointCoord-.5));
+   gl_FragColor=vec4(vTint.rgb,vTint.a*a);
+   #include <colorspace_fragment>
+  }`
+ })
+ const o=new T.Points(geo,material);o.frustumCulled=false;scene.add(o);return o
+}
+const flakes=particles(0,3200),dust=particles(1,270),spray=particles(2,120)
+function effects(p){
+ domeSky.position.copy(camera.position)
+ fxCenter.value.copy(p);fxTime.value=time;fxWinter.value=season==='winter'?1:0
+ fxDrive.value.set(Math.sin(angle),Math.cos(angle),speed)
+ flakes.visible=season==='winter';dust.visible=drive&&speed>3
+ for(const o of [flakes,dust,spray])o.geometry.setDrawRange(0,Math.floor(o.geometry.attributes.position.count*(Math.min(W,H)<600?.45:1)))
+ spray.visible=false
+ if(season==='winter')return
+ let best=52
+ for(const t of active)for(const e of t.water){
+  const {a,b,width,d}=e
+  const dx=(b.x-a.x)/d,dz=(b.z-a.z)/d
+  const u=Math.max(0,Math.min(d,(p.x-a.x)*dx+(p.z-a.z)*dz))
+  const k=((p.x-a.x)*dz-(p.z-a.z)*dx>0?1:-1)*width*.46
+  const x=a.x+dx*u+dz*k,z=a.z+dz*u-dx*k
+  const dist=Math.hypot(x-p.x,z-p.z)
+  if(dist<best){best=dist;spray.position.set(x,elevation(x,z)-.1,z);spray.visible=true}
+ }
+}
+
+const waveGLSL=`
+void swell(vec2 p,vec2 D,float wavelength,float amplitude,float phase,
+           inout vec3 delta,inout vec3 tx,inout vec3 tz){
+  D=normalize(D);
+  float k=6.2831853/wavelength;
+  float f=k*dot(p,D)-sqrt(9.81*k)*uTime+phase;
+  float s=sin(f),c=cos(f);
+  delta+=amplitude*vec3(D.x*c,s,D.y*c);
+  vec3 gradient=k*amplitude*vec3(-D.x*s,c,-D.y*s);
+  tx+=D.x*gradient;
+  tz+=D.y*gradient;
+}
+void sea(vec2 p,out vec3 delta,out vec3 tx,out vec3 tz){
+  delta=vec3(0.0);tx=vec3(1.,0.,0.);tz=vec3(0.,0.,1.);
+  swell(p,vec2(.82,.43),10.4,.032,0.,delta,tx,tz);
+  swell(p,vec2(-.28,.96),6.2,.018,1.3,delta,tx,tz);
+  swell(p,vec2(.94,-.3),3.7,.009,2.7,delta,tx,tz);
+}`
+const waterMaterial=new T.ShaderMaterial({
+ side:T.DoubleSide,
+ uniforms:{uTime:waveClock,uSky:{value:scene.background},uWater:waterColor,uDay:waterLight,uSun:sunDir},
+ vertexShader:`
+ uniform float uTime;
+ varying vec3 vSurface;
+ varying vec2 vBase;
+ ${waveGLSL}
+ void main(){
+  vec3 disp,tx,tz;
+  vBase=position.xz;
+  sea(vBase,disp,tx,tz);
+  vSurface=position+disp;
+  gl_Position=projectionMatrix*viewMatrix*vec4(vSurface,1.);
+ }`,
+ fragmentShader:`
+ uniform float uTime,uDay;
+ uniform vec3 uSky,uWater,uSun;
+ ${atmosphere}
+ varying vec3 vSurface;
+ varying vec2 vBase;
+ ${waveGLSL}
+ void main(){
+  vec3 disp,tx,tz;
+  sea(vBase,disp,tx,tz);
+  swell(vBase,vec2(-.67,.31),1.25,.009,1.6,disp,tx,tz);
+  swell(vBase,vec2(.18,.95),.54,.003,2.4,disp,tx,tz);
+  vec3 normalSea=normalize(cross(tz,tx));
+  vec3 viewDir=normalize(cameraPosition-vSurface);
+  vec3 reflected=reflect(-viewDir,normalSea);
+  float cosV=clamp(dot(viewDir,normalSea),0.,1.);
+  float fresnel=.02037+.97963*pow(1.-cosV,5.);
+  float horizon=1.-smoothstep(.0,.68,reflected.y);
+  vec3 sky=skyRadiance(reflected)*(.86+.14*horizon);
+  float glint=pow(max(0.,dot(reflected,uSun)),220.);
+  vec3 body=uWater*(.12+.78*uDay)*(.75+.25*dot(normalSea,uSun));
+  vec3 lit=mix(body,sky,fresnel)+glint*vec3(1.,.88,.63)*(.2+2.8*uDay);
+  float fogDist=length(cameraPosition-vSurface)*.0046;
+  gl_FragColor=vec4(mix(lit,uSky,1.-exp(-fogDist*fogDist)),1.);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+ }`
+})
 
 const active=new Set()
 const lights=[],nightSky=new T.Color(0x091535),evening=new T.Color(0xe28b73)
@@ -459,6 +645,9 @@ function daylight(){
  skyTint.set(colors[1])
  scene.background.copy(nightSky).lerp(skyTint,day).lerp(evening,dusk*.69)
  scene.fog.color.copy(scene.background)
+ waterColor.value.set(colors[3]);waterLight.value=day
+ sunDir.value.set(Math.sin((hour-12)*Math.PI/12),sunHeight,.42).normalize()
+ sun.position.copy(sunDir.value).multiplyScalar(100);scene.fog.density=.0039+.0015*dusk+.0009*(1.-day);
  sun.intensity=2*day;ambient.intensity=.36+1.44*day
  ambient.color.set(0x789ddf).lerp(skyTint.set(0xfffaff),day)
  roadTint.set(0x415779).lerp(skyTint.set(0xffffff),day)
@@ -471,7 +660,7 @@ function daylight(){
 
 function unload(t){
   scene.remove(t.group)
-  t.group.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){if(o.material.map&&o.material.map!==texture)o.material.map.dispose();o.material.dispose()}})
+  t.group.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material&&o.material!==waterMaterial){if(o.material.map&&o.material.map!==texture)o.material.map.dispose();o.material.dispose()}})
   active.delete(t);t.group=null
 }
 function terrain(p){
@@ -493,6 +682,11 @@ function terrain(p){
   for(const pts of lakes)if(tile(...pts[0])===t)roof(pts,-.13,colors[3])
  for(const [type,m] of Object.entries(batches)){
  const geo=new T.BufferGeometry()
+ if(type==='water'){
+  geo.setAttribute('position',new T.Float32BufferAttribute(m.p,3));geo.setIndex(m.indices)
+  currentTile.add(new T.Mesh(geo,waterMaterial));m.lookup.clear()
+  continue
+ }
  for(const [key,data,n] of [['position',m.p,3],['uv',m.uv,2],['color',m.rgb,3]])geo.setAttribute(key,new T.Float32BufferAttribute(data,n))
  geo.computeVertexNormals()
  currentTile.add(new T.Mesh(geo,type==='wall'?new T.MeshLambertMaterial({side:T.DoubleSide,map:texture,vertexColors:true}):new T.MeshBasicMaterial({side:T.DoubleSide,vertexColors:true})))
@@ -789,7 +983,9 @@ function startDrive(){
  if(!online||host)hour=Number($('clockStart').value)||17
  changeSeason($('season').value)
  const location=pins[$('spawn').value]
- reset(location?nearest(...location,connected):start);if(online&&!host){
+ reset(location?nearest(...location,connected):start)
+ if($('spawn').value==='Берег Варенгаяхи')car.rotation.y=angle=Math.atan2(1243-car.position.x,1423.3-car.position.z)
+ if(online&&!host){
   car.position.x-=6*Math.sin(angle);car.position.z-=6*Math.cos(angle)
  }
  terrain(car.position);refresh=0
@@ -912,9 +1108,6 @@ function addresses(p){
 }
 function ui(p){
  g.clearRect(0,0,W,H)
- if(season==='winter')for(let i=1;i<110;i++){
- g.fillStyle='#ffffffb0';g.fillRect((i*179+time*19)%W,(i*i*31+time*(44+i%86))%H,2,2)
- }
  if(!live)return
  addresses(p)
  if(msgTime>0||!drive){
@@ -947,7 +1140,7 @@ function ui(p){
 }
 let last=0
 function animate(ms){
- let dt=Math.min(.04,(ms-last)/1000);last=ms;time+=dt
+ let dt=Math.min(.04,(ms-last)/1000);last=ms;time+=dt;waveClock.value+=dt
  if(live){hour=(hour+dt/15)%24;sync(ms,dt)}
  if(mapOpen){requestAnimationFrame(animate);return}
  if(live)step(dt)
@@ -960,12 +1153,12 @@ function animate(ms){
  camera.position.set(eyeX,elevation(eyeX,eyeZ)+(live?(drive?view?11:4:2.7):4),eyeZ)
  const aheadX=p.x+5*Math.sin(a),aheadZ=p.z+5*Math.cos(a)
  camera.lookAt(aheadX,elevation(aheadX,aheadZ)+1.1,aheadZ)
- daylight();headlights.intensity=nightLevel*60
+ daylight();effects(p);headlights.intensity=nightLevel*60
  renderer.render(scene,camera);ui(p);requestAnimationFrame(animate)
 }
 requestAnimationFrame(animate)
 
-const pins={...greenNames,'Gun Shop':[-58,775],'Аэропорт':[-6446,1890],'Гудзон':[103,-2705],'ТРЦ Проспект':[701,557],'Богоявленский собор':[-557,805],'Храм Серафима':[405,-2156],'Вокзал':[953,22],'Лимбяяха':districts['Лимбяяха'],'Коротчаево':districts['Коротчаево']}
+const pins={...greenNames,'Берег Варенгаяхи':[1252.9,1444.3],'Gun Shop':[-58,775],'Аэропорт':[-6446,1890],'Гудзон':[103,-2705],'ТРЦ Проспект':[701,557],'Богоявленский собор':[-557,805],'Храм Серафима':[405,-2156],'Вокзал':[953,22],'Лимбяяха':districts['Лимбяяха'],'Коротчаево':districts['Коротчаево']}
 const overview={'Северная часть':[0,-3200],'Южная часть':[0,700],'Аэропорт':pins['Аэропорт'],'Лимбяяха':pins['Лимбяяха'],'Коротчаево':pins['Коротчаево']}
 const chart=$('cityMap'),pen=chart.getContext('2d')
 let cx=0,cz=0,zoom=.4,drag=null,chosen=null,preview=[]
@@ -1167,6 +1360,7 @@ function receive(d){
  }
  if(d.type!=='frame'||!validPoint(d.car)||!validPoint(d.man)||!validPoint(d.cop))return
  remote=d
+ if(!host&&Number.isFinite(d.wave)&&Math.abs(d.wave-waveClock.value)>.2)waveClock.value=d.wave
  if(!host&&Number.isFinite(d.hour))hour=d.hour%24
  if(!host&&Array.isArray(d.world)&&d.world.length===list.length)worldFrame=d.world
 }
@@ -1189,7 +1383,7 @@ function sync(ms,dt){
  }
  if(ms-lastSent<65||!wire?.open||wire.dataChannel?.bufferedAmount>48000)return
  lastSent=ms
- const frame={type:'frame',hour,car:point(car),man:point(man),cop:point(cop),foot:!drive,wanted:heat>0}
+ const frame={type:'frame',hour,wave:waveClock.value,car:point(car),man:point(man),cop:point(cop),foot:!drive,wanted:heat>0}
  if(host&&(!remote||distance(player().position,buddyPos())<220))frame.world=list.map(a=>a.edge?[+a.position.x.toFixed(2),+a.position.z.toFixed(2),+a.rot.toFixed(2),a.down>0]:null)
  send(frame)
 }
