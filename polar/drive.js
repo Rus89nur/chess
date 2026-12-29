@@ -593,7 +593,8 @@ const waterMaterial=new T.ShaderMaterial({
 
 const active=new Set()
 const lights=[],nightSky=new T.Color(0x091535),evening=new T.Color(0xe28b73)
-let hour=17,nightLevel=0
+const hour=18
+let nightLevel=0
 function glowMaterial(color){
  const data=new Uint8Array(64*64*4)
  for(let y=0;y<64;y++)for(let x=0;x<64;x++){
@@ -976,11 +977,9 @@ onblur=()=>Object.keys(keys).forEach(k=>keys[k]=false)
 for(const b of document.querySelectorAll('#pad button')){
  let k=b.dataset.k;b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);keys[k]=true;if(k==='e')enter()};b.onpointerup=b.onpointercancel=b.onlostpointercapture=()=>keys[k]=false
 }
-$('clockStart').onchange=e=>{hour=Number(e.target.value)||17}
 $('season').onchange=e=>changeSeason(e.target.value)
 $('go').onclick=()=>startDrive()
 function startDrive(){
- if(!online||host)hour=Number($('clockStart').value)||17
  changeSeason($('season').value)
  const location=pins[$('spawn').value]
  reset(location?nearest(...location,connected):start)
@@ -1133,7 +1132,7 @@ function ui(p){
  g.fillStyle='#fff';g.font='bold 20px system-ui';g.fillText('▲',r+7,H-r-109)
  if(remote){g.fillStyle='#082334ee';g.fillRect(12,143,156,26);g.fillStyle='#57faff';g.font='bold 14px system-ui';g.fillText('Друг · '+Math.round(distance(p,buddyPos()))+' м',22,161)}
  g.fillStyle='#071c32e8';g.fillRect(12,12,Math.min(W-96,325),90)
- g.fillStyle='#69ffdf';g.font='bold 12px system-ui';g.fillText('НОВЫЙ УРЕНГОЙ   ·   '+String(Math.floor(hour)).padStart(2,'0')+':'+String(Math.floor(hour*60)%60).padStart(2,'0')+'   ·   '+cash+' ₽',24,34,W-124)
+ g.fillStyle='#69ffdf';g.font='bold 12px system-ui';g.fillText('НОВЫЙ УРЕНГОЙ   ·   ЗАКАТ   ·   '+cash+' ₽',24,34,W-124)
  g.fillStyle='white';g.font='bold 16px system-ui';g.fillText(street||'Ленинградский проспект',24,60,W-126)
  g.font='bold 13px system-ui';g.fillStyle=heat>0?'#ff8b89':'#d6efff'
  g.fillText(heat>0?'★ Розыск · '+Math.ceil(heat)+' с':(custom?'Маршрут':'Цель '+(goal+1)+'/6')+'   ·   '+Math.round(distance(p,destination()))+' м   ·   '+(drive?Math.round(Math.abs(speed)*3.6)+' км/ч':'Пешком'),24,85)
@@ -1141,7 +1140,7 @@ function ui(p){
 let last=0
 function animate(ms){
  let dt=Math.min(.04,(ms-last)/1000);last=ms;time+=dt;waveClock.value+=dt
- if(live){hour=(hour+dt/15)%24;sync(ms,dt)}
+ if(live)sync(ms,dt)
  if(mapOpen){requestAnimationFrame(animate);return}
  if(live)step(dt)
  man.visible=!drive;cop.visible=heat>0
@@ -1297,7 +1296,7 @@ function stopRoom(message){
  for(const a of list)if(a.edge===true)a.edge=null
  if(live){say('Друг отключился · продолжаешь один');return}
  info.textContent=message
- $('make').disabled=$('join').disabled=$('spawn').disabled=$('season').disabled=$('clockStart').disabled=false
+ $('make').disabled=$('join').disabled=$('spawn').disabled=$('season').disabled=false
 }
 function send(data){if(wire?.open)wire.send(data)}
 function room(create){
@@ -1306,7 +1305,7 @@ function room(create){
  stopRoom('Подключение…');host=create
  const token=version,id='polar89-duo-v2-'+code
  const fail=msg=>{if(token===version)stopRoom(msg)}
- $('make').disabled=$('join').disabled=$('spawn').disabled=$('season').disabled=$('clockStart').disabled=true
+ $('make').disabled=$('join').disabled=$('spawn').disabled=$('season').disabled=true
  roomTimer=setTimeout(()=>fail('Нет ответа. Проверь сеть и повтори.'),20000)
  try{
  const server=peer=new Peer(create?id:undefined,{debug:0})
@@ -1320,12 +1319,11 @@ function room(create){
    if(token!==version)return
    clearTimeout(roomTimer)
    roomTimer=setTimeout(()=>fail('Нет ответа от друга'),12000)
-   if(create)send({type:'spawn',place:$('spawn').value,season,hour})
+   if(create)send({type:'spawn',place:$('spawn').value,season})
   })
   conn.on('data',d=>{
    if(token!==version||!d)return
    if(!live&&!create&&d.type==='spawn'&&typeof d.place==='string'){
-    if(Number.isFinite(d.hour))hour=d.hour%24
     $('spawn').value=d.place;$('season').value=Object.hasOwn(climates,d.season)?d.season:'winter'
     send({type:'ready'});return
    }else if(!live&&create&&d.type==='ready'){send({type:'start'})}
@@ -1361,7 +1359,6 @@ function receive(d){
  if(d.type!=='frame'||!validPoint(d.car)||!validPoint(d.man)||!validPoint(d.cop))return
  remote=d
  if(!host&&Number.isFinite(d.wave)&&Math.abs(d.wave-waveClock.value)>.2)waveClock.value=d.wave
- if(!host&&Number.isFinite(d.hour))hour=d.hour%24
  if(!host&&Array.isArray(d.world)&&d.world.length===list.length)worldFrame=d.world
 }
 function smooth(o,data,alpha){
@@ -1383,7 +1380,7 @@ function sync(ms,dt){
  }
  if(ms-lastSent<65||!wire?.open||wire.dataChannel?.bufferedAmount>48000)return
  lastSent=ms
- const frame={type:'frame',hour,wave:waveClock.value,car:point(car),man:point(man),cop:point(cop),foot:!drive,wanted:heat>0}
+ const frame={type:'frame',wave:waveClock.value,car:point(car),man:point(man),cop:point(cop),foot:!drive,wanted:heat>0}
  if(host&&(!remote||distance(player().position,buddyPos())<220))frame.world=list.map(a=>a.edge?[+a.position.x.toFixed(2),+a.position.z.toFixed(2),+a.rot.toFixed(2),a.down>0]:null)
  send(frame)
 }
