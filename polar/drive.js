@@ -14,16 +14,119 @@ function box(parent,x,y,z,w,h,d,color){
  const o=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshLambertMaterial({color}))
  o.position.set(x,y,z);parent.add(o);return o
 }
-const ground=box(scene,0,-.73,0,200000,1,200000,0xd3e4f6)
+// Analytic world coordinates keep adjacent tiles and multiplayer clients in sync.
+function elevation(x,z){
+ const airport=T.MathUtils.smoothstep(Math.hypot(x+6750,z-2100),1900,3100)
+ const open=T.MathUtils.smoothstep(Math.abs(x),1800,5500)
+ return airport*((8+open*6)*Math.sin(x/248+Math.sin(z/433))+
+  6*Math.sin(z/172-x/537)+2.4*Math.cos(x/103+z/145)+
+  (1.3+open*1.6)*Math.sin(x/83)*Math.cos(z/69))
+}
+function upAt(x,z){
+ return new T.Vector3((elevation(x-1,z)-elevation(x+1,z))/2,1,(elevation(x,z-1)-elevation(x,z+1))/2).normalize()
+}
+function placeVehicle(o){
+ const p=o.position,az=o.rotation.y
+ p.y=elevation(p.x,p.z)
+ const n=upAt(p.x,p.z),s=Math.sin(az),c=Math.cos(az)
+ o.rotation.set(Math.atan(n.x*s+n.z*c),az,Math.atan(n.z*s-n.x*c),'YXZ')
+}
+function grainTexture(){
+ const size=256,data=new Uint8Array(size*size*4)
+ let seed=8077
+ const rnd=()=>((seed=seed*16807%2147483647)/2147483647)
+ const grids=[4,8,16,32,64,128].map(n=>({n,a:Float32Array.from({length:n*n},rnd)}))
+ function sample({n,a},u,v){
+  const x=u*n,y=v*n,i=Math.floor(x),j=Math.floor(y)
+  const at=(p,q)=>a[(p%n)+(q%n)*n]
+  return T.MathUtils.lerp(T.MathUtils.lerp(at(i,j),at(i+1,j),x-i),T.MathUtils.lerp(at(i,j+1),at(i+1,j+1),x-i),y-j)
+ }
+ for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+  const i=4*(x+y*size),f=grids.map(g=>sample(g,x/size,y/size))
+  data[i]=255*(.45*f[0]+.25*f[1]+.2*f[2]+.1*f[3])
+  data[i+1]=255*(.24*f[3]+.28*f[4]+.23*f[5]+.25*rnd())
+  data[i+2]=255*Math.abs(2*f[2]-1);data[i+3]=255
+ }
+ const map=new T.DataTexture(data,size,size)
+ map.wrapS=map.wrapT=T.RepeatWrapping;map.generateMipmaps=true
+ map.minFilter=T.LinearMipmapLinearFilter;map.magFilter=T.LinearFilter;map.needsUpdate=true
+ return map
+}
+const ground={material:new T.MeshLambertMaterial({color:0xd3e4f6})}
+const grain=grainTexture()
+ground.material.onBeforeCompile=shader=>{
+ shader.uniforms.uGrain={value:grain}
+ const vary='varying vec3 hillWorld; varying vec3 hillNormal;\n'
+ shader.vertexShader=vary+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+ hillWorld=(modelMatrix*vec4(position,1.)).xyz;
+ hillNormal=normal;`)
+ shader.fragmentShader='uniform sampler2D uGrain;\n'+vary+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+ vec3 weights=pow(abs(normalize(hillNormal)),vec3(2.0));
+ weights/=max(dot(weights,vec3(1.)),0.0001);
+ vec3 pos=hillWorld*.085;
+ vec3 detail=texture2D(uGrain,pos.zy).rgb*weights.x
+            +texture2D(uGrain,pos.xz).rgb*weights.y
+            +texture2D(uGrain,pos.xy).rgb*weights.z;
+ float patches=texture2D(uGrain,hillWorld.xz*.011).r;
+ float stone=smoothstep(.058,.155,length(hillNormal.xz)+.035*(detail.r-.5));
+ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.29,.265,.245),stone*.78);
+ diffuseColor.rgb*=.55+.38*detail.r+.35*detail.g+.2*patches+.09*stone*detail.b;`)
+}
+const hills=new Map()
+function loadHills(p){
+ for(const [key,o] of hills)if(Math.hypot(o.position.x-p.x,o.position.z-p.z)>1260){
+  scene.remove(o);o.geometry.dispose();hills.delete(key)
+ }
+ for(let i=Math.floor(p.x/400)-3;i<=Math.floor(p.x/400)+3;i++)
+ for(let j=Math.floor(p.z/400)-3;j<=Math.floor(p.z/400)+3;j++){
+  const x=i*400+200,z=j*400+200,key=i+','+j
+  if(hills.has(key)||Math.hypot(x-p.x,z-p.z)>1090)continue
+  const geo=new T.PlaneGeometry(400,400,50,50).rotateX(-Math.PI/2)
+  const {position,normal}=geo.attributes
+  for(let k=0;k<position.count;k++){
+   const X=x+position.getX(k),Z=z+position.getZ(k)
+   position.setY(k,elevation(X,Z)-.23)
+   const n=upAt(X,Z);normal.setXYZ(k,n.x,n.y,n.z)
+  }
+  const mesh=new T.Mesh(geo,ground.material);mesh.position.set(x,0,z);scene.add(mesh);hills.set(key,mesh)
+ }
+}
+function route3D(path){
+ const pts=[]
+ for(let i=0;i<path.length;i++){
+  const a=path[i],b=path[i+1]||a,n=Math.max(1,Math.ceil(distance(a,b)/10))
+  for(let j=0;j<n;j++){
+   const x=a.x+(b.x-a.x)*j/n,z=a.z+(b.z-a.z)*j/n
+   pts.push(new T.Vector3(x,elevation(x,z)+.16,z))
+  }
+ }
+ return pts
+}
+let baseY=null
+
 let batches={}
 function tri(type,color,a,b,c){
  const m=batches[type]??={p:[],uv:[],rgb:[]},col=new T.Color(color)
- for(const [x,y,z,u=0,v=0] of [a,b,c]){m.p.push(x,y,z);m.uv.push(u,v);m.rgb.push(col.r,col.g,col.b)}
+ for(const [x,y,z,u=0,v=0] of [a,b,c]){m.p.push(x,y+(baseY??elevation(x,z)),z);m.uv.push(u,v);m.rgb.push(col.r,col.g,col.b)}
 }
 function quad(type,color,a,b,c,d){tri(type,color,a,b,c);tri(type,color,c,d,a)}
+function conform(a,b,c,color,depth=0){
+ const mid=(p,q)=>p.map((v,i)=>(v+q[i])/2)
+ const sq=(p,q)=>(p[0]-q[0])**2+(p[2]-q[2])**2
+ const d=[sq(a,b),sq(b,c),sq(c,a)],maximum=Math.max(...d)
+ if(depth>=10||maximum<=14**2){tri('flat',color,a,b,c);return}
+ if(d[1]===maximum)[a,b,c]=[b,c,a]
+ else if(d[2]===maximum)[a,b,c]=[c,a,b]
+ const m=mid(a,b)
+ conform(a,m,c,color,depth+1);conform(m,b,c,color,depth+1)
+}
 function roof(p,h,color){
  const pts=p.map(([x,z])=>new T.Vector2(x,z))
- for(const face of T.ShapeUtils.triangulateShape(pts,[]))tri('flat',color,...face.map(i=>[p[i][0],h,p[i][1]]))
+ for(const face of T.ShapeUtils.triangulateShape(pts,[])){
+  const v=face.map(i=>[p[i][0],h,p[i][1]])
+  if(baseY===null)conform(...v,color)
+  else tri('flat',color,...v)
+ }
 }
 // Approximate palettes from in-fas.ru/obekty.php. Patterns are stylized.
 const known={
@@ -63,6 +166,8 @@ function dome(x,z,y,r){
  box(currentTile,x,y+2.4*r,z,.72*r,.15,.15,gold)
 }
 function buildHouse([l,p,streetName,num,kind,name]){
+ const prior=currentTile.children.length
+ baseY=Math.max(...p.map(([x,z])=>elevation(x,z)))
  const church=kind==='cathedral'||kind==='church',mall=kind==='mall'||kind==='terminal'||kind==='train_station',store=mall||['retail','supermarket','commercial'].includes(kind)
  const big=name==='Гудзон'||name==='Новый Уренгой'
  const h=big?18:church?kind==='cathedral'?15:9:mall?Math.max(11,l*5):store?l*4.6:l*3.1+.6
@@ -90,6 +195,7 @@ function buildHouse([l,p,streetName,num,kind,name]){
  for(let j=0;j<p.length;j++){
   const [x,z]=p[j],[X,Z]=p[(j+1)%p.length],u=Math.max(1,Math.round(Math.hypot(X-x,Z-z)/3.3))/4
   walls.push([x,z,X,Z])
+  quad('flat',0x66707a,[x,-.4+elevation(x,z)-baseY,z],[X,-.4+elevation(X,Z)-baseY,Z],[X,.02,Z],[x,.02,z])
   const span=Math.hypot(X-x,Z-z)
   if(num&&streetName&&span>=5)anchors.push(new T.Vector3((x+X)/2,Math.min(h-.3,6),(z+Z)/2))
   const count=u*4
@@ -155,6 +261,9 @@ function buildHouse([l,p,streetName,num,kind,name]){
    }
   }
  }
+ for(let i=prior;i<currentTile.children.length;i++)currentTile.children[i].position.y+=baseY
+ for(const a of anchors)a.y+=baseY
+ baseY=null
  if(anchors.length)signs.push({anchors,text:streetName.replace('улица ','ул. ').replace('проспект','пр-т')+', '+num,known:!!palette})
 }
 for(const house of houses)tile(...house[1][0]).houses.push(house)
@@ -167,7 +276,15 @@ function vertex(x,z){
 function strip(a,b,w,y,col,offset=0){
  const d=Math.hypot(a.x-b.x,a.z-b.z)||1,nx=(b.z-a.z)/d,nz=(a.x-b.x)/d
  const v=(p,k)=>[p.x+nx*k,y,p.z+nz*k]
- quad('flat',col,v(a,offset-w),v(a,offset+w),v(b,offset+w),v(b,offset-w))
+ const n=Math.ceil(d/8),m=Math.ceil(w/5)
+ for(let i=0;i<n;i++){
+  const at=k=>({x:a.x+(b.x-a.x)*k/n,z:a.z+(b.z-a.z)*k/n})
+  const A=at(i),B=at(i+1)
+  for(let j=0;j<m;j++){
+   const l=offset-w+2*w*j/m,r=l+2*w/m
+   quad('flat',col,v(A,l),v(A,r),v(B,r),v(B,l))
+  }
+ }
 }
 for(const [name,width,p] of roads){
  const path=p.map(v=>vertex(...v))
@@ -323,9 +440,11 @@ function streetLamps(p){
    taken.add(key)
    const k=(width/2+.92)*(Math.floor((x+z)/32)%2===0?1:-1)
    const X=x+dz*k,Z=z-dx*k
-   posts.setMatrixAt(i,m.makeTranslation(X,3.35,Z))
-   bulbs.setMatrixAt(i,m.makeTranslation(X,6.9,Z))
-   halos.setMatrixAt(i,m.makeTranslation(x+dz*k*.65,.071,z-dx*k*.65))
+   posts.setMatrixAt(i,m.makeTranslation(X,3.35+elevation(X,Z),Z))
+   bulbs.setMatrixAt(i,m.makeTranslation(X,6.9+elevation(X,Z),Z))
+   const hx=x+dz*k*.65,hz=z-dx*k*.65
+   m.makeRotationFromQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),upAt(hx,hz)))
+   halos.setMatrixAt(i,m.setPosition(hx,.11+elevation(hx,hz),hz))
    i++
   }
  }
@@ -356,6 +475,7 @@ function unload(t){
   active.delete(t);t.group=null
 }
 function terrain(p){
+ loadHills(p)
  for(const t of active)if(Math.hypot(t.x-p.x,t.z-p.z)>1060)unload(t)
  for(const t of tiles.values()){
   if(active.has(t)||Math.hypot(t.x-p.x,t.z-p.z)>865)continue
@@ -443,9 +563,9 @@ function gps(){
  if(previousNode===node&&previousTarget===target)return
  previousNode=node;previousTarget=target
  const ahead=path.indexOf(node)
- path=ahead>=0&&path.at(-1)===target?path.slice(ahead):route(node,target);marker.position.set(target.x,15,target.z)
+ path=ahead>=0&&path.at(-1)===target?path.slice(ahead):route(node,target);marker.position.set(target.x,15+elevation(target.x,target.z),target.z)
  if(line){scene.remove(line);line.geometry.dispose();line.material.dispose()}
- line=new T.Line(new T.BufferGeometry().setFromPoints(path.map(n=>new T.Vector3(n.x,.135,n.z))),new T.LineBasicMaterial({color:0x00ffce}));scene.add(line)
+ line=new T.Line(new T.BufferGeometry().setFromPoints(route3D(path)),new T.LineBasicMaterial({color:0x00ffce}));scene.add(line)
 }
 function reset(n){
  const p=player().position
@@ -455,7 +575,7 @@ function reset(n){
 }
 reset(start);terrain(car.position)
 const shop={x:-58,z:775}
-const kiosk=new T.Group();scene.add(kiosk);kiosk.position.set(shop.x,0,shop.z)
+const kiosk=new T.Group();scene.add(kiosk);kiosk.position.set(shop.x,elevation(shop.x,shop.z),shop.z)
 box(kiosk,0,1.8,-2,8,3.6,4,0x26374a)
 box(kiosk,0,3.65,-1.7,8.5,.25,5,0xf3fcff)
 box(kiosk,0,1.3,.05,6.8,2.4,.15,0x92c9dc)
@@ -478,12 +598,12 @@ function drawPeople(){
  let index=0
  for(const a of crowd){
   if(!a.edge)continue
-  const p=a.position,walk=a.down>0?0:Math.sin(time*8+a.i)*.19
+  const p=a.position,level=elevation(p.x,p.z),walk=a.down>0?0:Math.sin(time*8+a.i)*.19
   function part(x,y,z,w,h,d,c){
    if(a.down>0){
     z+=y-.86;y=.25;const original=h;h=d;d=original
    }
-   dummy.position.set(p.x+x*Math.cos(a.rot)+z*Math.sin(a.rot),y,p.z-x*Math.sin(a.rot)+z*Math.cos(a.rot))
+   dummy.position.set(p.x+x*Math.cos(a.rot)+z*Math.sin(a.rot),y+level,p.z-x*Math.sin(a.rot)+z*Math.cos(a.rot))
    dummy.rotation.y=a.rot;dummy.scale.set(w,h,d);dummy.updateMatrix()
    bodies.setMatrixAt(index,dummy.matrix);bodies.setColorAt(index++,tint.set(c))
   }
@@ -552,7 +672,7 @@ let markId=0
 function injure(a,local=true){
  a.down=4
  const m=marks[markId++%marks.length];m.life=6;m.o.visible=true
- m.o.position.set(a.position.x,.09,a.position.z)
+ m.o.position.set(a.position.x,.09+elevation(a.position.x,a.position.z),a.position.z)
  if(local){
   wanted(26);say('Вызван патруль')
   if(online)send({type:'hit',i:a.i,p:[a.position.x,a.position.z,a.rot]})
@@ -613,7 +733,7 @@ function action(shoot){
  if(shoot){
   ammo--;wanted(26)
   const theta=target?Math.atan2(target.position.x-p.x,target.position.z-p.z):angle
-  flash.position.set(p.x+Math.sin(theta)*range/2,1.32,p.z+Math.cos(theta)*range/2)
+  flash.position.set(p.x+Math.sin(theta)*range/2,p.y+1.32,p.z+Math.cos(theta)*range/2)
   flash.rotation.y=theta;flash.scale.z=range;flash.visible=true
  }
  if(target===cop){stun=3.5;say('Патруль остановлен на 3 секунды')}
@@ -833,8 +953,13 @@ function animate(ms){
  if(live)step(dt)
  man.visible=!drive;cop.visible=heat>0
  const p=player().position,a=live?angle:angle+.55+.13*Math.sin(time*.4),back=live?(drive?view?18:8:5):11
- camera.position.set(p.x-back*Math.sin(a),live?(drive?view?11:4:2.7):4,p.z-back*Math.cos(a))
- camera.lookAt(p.x+5*Math.sin(a),1.1,p.z+5*Math.cos(a))
+ for(const o of [car,cop,buddyCar,buddyCop])placeVehicle(o)
+ for(const npc of traffic)if(npc.o.visible)placeVehicle(npc.o)
+ for(const o of [man,buddyMan])o.position.y=elevation(o.position.x,o.position.z)
+ const eyeX=p.x-back*Math.sin(a),eyeZ=p.z-back*Math.cos(a)
+ camera.position.set(eyeX,elevation(eyeX,eyeZ)+(live?(drive?view?11:4:2.7):4),eyeZ)
+ const aheadX=p.x+5*Math.sin(a),aheadZ=p.z+5*Math.cos(a)
+ camera.lookAt(aheadX,elevation(aheadX,aheadZ)+1.1,aheadZ)
  daylight();headlights.intensity=nightLevel*60
  renderer.render(scene,camera);ui(p);requestAnimationFrame(animate)
 }
