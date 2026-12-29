@@ -8,7 +8,7 @@ function resize(){
 }
 onresize=resize;resize()
 scene.background=new T.Color(0xc5deef);scene.fog=new T.FogExp2(0xc5deef,.0046)
-scene.add(new T.HemisphereLight(0xfffaff,0x939fc6,1.8))
+const ambient=new T.HemisphereLight(0xfffaff,0x939fc6,1.8);scene.add(ambient)
 const sun=new T.DirectionalLight(0xffdfb8,2);sun.position.set(-80,65,20);scene.add(sun)
 function box(parent,x,y,z,w,h,d,color){
  const o=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshLambertMaterial({color}))
@@ -289,6 +289,67 @@ function landscape(t){
 }
 
 const active=new Set()
+const lights=[],nightSky=new T.Color(0x091535),evening=new T.Color(0xe28b73)
+let hour=17,nightLevel=0
+function glowMaterial(color){
+ const data=new Uint8Array(64*64*4)
+ for(let y=0;y<64;y++)for(let x=0;x<64;x++){
+  const i=(y*64+x)*4
+  data[i]=data[i+1]=data[i+2]=255
+  data[i+3]=255*Math.max(0,1-Math.hypot(x-31.5,y-31.5)/32)**2
+ }
+ const map=new T.DataTexture(data,64,64);map.magFilter=T.LinearFilter;map.needsUpdate=true
+ return new T.MeshBasicMaterial({map,color,transparent:true,blending:T.AdditiveBlending,depthWrite:false,opacity:0})
+}
+const beams=glowMaterial(0xfff6cf),pools=glowMaterial(0xffb257)
+const lampBulb=new T.MeshBasicMaterial({color:0xffe6ae})
+function lamps(geo,mat){
+ const obj=new T.InstancedMesh(geo,mat,160);obj.count=0;obj.frustumCulled=false;scene.add(obj);return obj
+}
+const posts=lamps(new T.BoxGeometry(.15,7,.15),new T.MeshLambertMaterial({color:0x485669}))
+const bulbs=lamps(new T.BoxGeometry(.72,.32,.72),lampBulb)
+const halos=lamps(new T.PlaneGeometry(23,23).rotateX(-Math.PI/2),pools)
+function streetLamps(p){
+ const m=new T.Matrix4(),taken=new Set()
+ let i=0
+ for(const t of active)for(const {a,b,d,width} of t.edges){
+  if(width<8||d<5)continue
+  const dx=(b.x-a.x)/d,dz=(b.z-a.z)/d
+  for(let f=Math.min(13,d/2);f<d&&i<160;f+=32){
+   const x=a.x+f*dx,z=a.z+f*dz
+   if(Math.hypot(x-p.x,z-p.z)>265)continue
+   const key=Math.floor(x/19)+','+Math.floor(z/19)
+   if(taken.has(key))continue
+   taken.add(key)
+   const k=(width/2+.92)*(Math.floor((x+z)/32)%2===0?1:-1)
+   const X=x+dz*k,Z=z-dx*k
+   posts.setMatrixAt(i,m.makeTranslation(X,3.35,Z))
+   bulbs.setMatrixAt(i,m.makeTranslation(X,6.9,Z))
+   halos.setMatrixAt(i,m.makeTranslation(x+dz*k*.65,.071,z-dx*k*.65))
+   i++
+  }
+ }
+ for(const o of [posts,bulbs,halos]){o.count=i;o.instanceMatrix.needsUpdate=true}
+}
+const roadTint=new T.Color(),skyTint=new T.Color()
+function daylight(){
+ const sunHeight=Math.cos((hour-12)*Math.PI/12)
+ const day=T.MathUtils.smoothstep(sunHeight,-.31,.27)
+ nightLevel=1-T.MathUtils.smoothstep(sunHeight,-.12,.11)
+ const dusk=4*day*(1-day)
+ skyTint.set(colors[1])
+ scene.background.copy(nightSky).lerp(skyTint,day).lerp(evening,dusk*.69)
+ scene.fog.color.copy(scene.background)
+ sun.intensity=2*day;ambient.intensity=.36+1.44*day
+ ambient.color.set(0x789ddf).lerp(skyTint.set(0xfffaff),day)
+ roadTint.set(0x415779).lerp(skyTint.set(0xffffff),day)
+ for(const t of active)if(t.flat)t.flat.color.copy(roadTint)
+ beams.opacity=nightLevel*.92;pools.opacity=nightLevel*.72
+ halos.visible=nightLevel>0
+ lampBulb.color.set(0x7e8993).lerp(skyTint.set(0xffe1a1),nightLevel)
+ for(const [lamp,power] of lights)lamp.material.emissiveIntensity=power*nightLevel
+}
+
 function unload(t){
   scene.remove(t.group)
   t.group.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){if(o.material.map&&o.material.map!==texture)o.material.map.dispose();o.material.dispose()}})
@@ -315,9 +376,11 @@ function terrain(p){
  for(const [key,data,n] of [['position',m.p,3],['uv',m.uv,2],['color',m.rgb,3]])geo.setAttribute(key,new T.Float32BufferAttribute(data,n))
  geo.computeVertexNormals()
  currentTile.add(new T.Mesh(geo,type==='wall'?new T.MeshLambertMaterial({side:T.DoubleSide,map:texture,vertexColors:true}):new T.MeshBasicMaterial({side:T.DoubleSide,vertexColors:true})))
+ if(type==='flat')t.flat=currentTile.children.at(-1).material
  m.p=m.rgb=m.uv=null
 }
  }
+ streetLamps(p)
  walls.length=0;signs.length=0
  for(const t of active)if(Math.hypot(t.x-p.x,t.z-p.z)<565){
   walls.push(...t.walls);signs.push(...t.signs)
@@ -328,7 +391,11 @@ function vehicle(color){
  box(o,0,.7,0,1.92,.8,4.35,color);box(o,0,1.28,-.15,1.73,.63,2.38,0x162c41)
  box(o,0,1.62,-.15,1.78,.11,2.42,color);box(o,0,.5,-2.19,1.88,.18,.1,0x172334)
  for(const k of [-1,1]){
-  box(o,k*.69,.87,-2.2,.46,.21,.08,0xff2020);box(o,k*.69,.87,2.2,.46,.21,.08,0xffffda)
+  const rear=box(o,k*.69,.87,-2.2,.46,.21,.08,0x942424),front=box(o,k*.69,.87,2.2,.46,.21,.08,0xdbe3df)
+  rear.material.emissive.set(0xff1508);front.material.emissive.set(0xfff6ce)
+  lights.push([rear,1],[front,2])
+  const beam=new T.Mesh(new T.PlaneGeometry(7.5,26),beams)
+  beam.rotation.x=-Math.PI/2;beam.position.set(k*1.1,.083,10);o.add(beam)
   box(o,k*.88,1.3,-.24,.06,.65,.14,color)
   for(const z of [-1.4,1.4])box(o,k*.94,.37,z,.22,.74,.72,0x151b26)
  }
@@ -336,6 +403,9 @@ function vehicle(color){
  return o
 }
 const car=vehicle(0xff5420),cop=vehicle(0xe4efff),siren=box(cop,0,1.78,0,1.3,.19,.3,0xff0000)
+const headlights=new T.SpotLight(0xfff1cc,0,45,.48,.48,1.25)
+headlights.position.set(0,1.12,2.25);headlights.target.position.set(0,0,18)
+car.add(headlights,headlights.target)
 const man=new T.Group();scene.add(man);box(man,0,1,0,.65,.9,.42,0xd9471b);box(man,0,1.64,0,.44,.47,.45,0x233349)
 for(let k of [-1,1])box(man,k*.17,.32,0,.24,.64,.34,0x15233a)
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
@@ -592,9 +662,11 @@ onblur=()=>Object.keys(keys).forEach(k=>keys[k]=false)
 for(const b of document.querySelectorAll('#pad button')){
  let k=b.dataset.k;b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);keys[k]=true;if(k==='e')enter()};b.onpointerup=b.onpointercancel=b.onlostpointercapture=()=>keys[k]=false
 }
+$('clockStart').onchange=e=>{hour=Number(e.target.value)||17}
 $('season').onchange=e=>changeSeason(e.target.value)
 $('go').onclick=()=>startDrive()
 function startDrive(){
+ if(!online||host)hour=Number($('clockStart').value)||17
  changeSeason($('season').value)
  const location=pins[$('spawn').value]
  reset(location?nearest(...location,connected):start);if(online&&!host){
@@ -748,7 +820,7 @@ function ui(p){
  g.fillStyle='#fff';g.font='bold 20px system-ui';g.fillText('▲',r+7,H-r-109)
  if(remote){g.fillStyle='#082334ee';g.fillRect(12,143,156,26);g.fillStyle='#57faff';g.font='bold 14px system-ui';g.fillText('Друг · '+Math.round(distance(p,buddyPos()))+' м',22,161)}
  g.fillStyle='#071c32e8';g.fillRect(12,12,Math.min(W-96,325),90)
- g.fillStyle='#69ffdf';g.font='bold 12px system-ui';g.fillText('НОВЫЙ УРЕНГОЙ    /    '+cash+' ₽',24,34)
+ g.fillStyle='#69ffdf';g.font='bold 12px system-ui';g.fillText('НОВЫЙ УРЕНГОЙ   ·   '+String(Math.floor(hour)).padStart(2,'0')+':'+String(Math.floor(hour*60)%60).padStart(2,'0')+'   ·   '+cash+' ₽',24,34,W-124)
  g.fillStyle='white';g.font='bold 16px system-ui';g.fillText(street||'Ленинградский проспект',24,60,W-126)
  g.font='bold 13px system-ui';g.fillStyle=heat>0?'#ff8b89':'#d6efff'
  g.fillText(heat>0?'★ Розыск · '+Math.ceil(heat)+' с':(custom?'Маршрут':'Цель '+(goal+1)+'/6')+'   ·   '+Math.round(distance(p,destination()))+' м   ·   '+(drive?Math.round(Math.abs(speed)*3.6)+' км/ч':'Пешком'),24,85)
@@ -756,13 +828,14 @@ function ui(p){
 let last=0
 function animate(ms){
  let dt=Math.min(.04,(ms-last)/1000);last=ms;time+=dt
- if(live)sync(ms,dt)
+ if(live){hour=(hour+dt/15)%24;sync(ms,dt)}
  if(mapOpen){requestAnimationFrame(animate);return}
  if(live)step(dt)
  man.visible=!drive;cop.visible=heat>0
  const p=player().position,a=live?angle:angle+.55+.13*Math.sin(time*.4),back=live?(drive?view?18:8:5):11
  camera.position.set(p.x-back*Math.sin(a),live?(drive?view?11:4:2.7):4,p.z-back*Math.cos(a))
  camera.lookAt(p.x+5*Math.sin(a),1.1,p.z+5*Math.cos(a))
+ daylight();headlights.intensity=nightLevel*60
  renderer.render(scene,camera);ui(p);requestAnimationFrame(animate)
 }
 requestAnimationFrame(animate)
@@ -906,7 +979,7 @@ function stopRoom(message){
  for(const a of list)if(a.edge===true)a.edge=null
  if(live){say('Друг отключился · продолжаешь один');return}
  info.textContent=message
- $('make').disabled=$('join').disabled=$('spawn').disabled=$('season').disabled=false
+ $('make').disabled=$('join').disabled=$('spawn').disabled=$('season').disabled=$('clockStart').disabled=false
 }
 function send(data){if(wire?.open)wire.send(data)}
 function room(create){
@@ -915,7 +988,7 @@ function room(create){
  stopRoom('Подключение…');host=create
  const token=version,id='polar89-duo-v2-'+code
  const fail=msg=>{if(token===version)stopRoom(msg)}
- $('make').disabled=$('join').disabled=$('spawn').disabled=$('season').disabled=true
+ $('make').disabled=$('join').disabled=$('spawn').disabled=$('season').disabled=$('clockStart').disabled=true
  roomTimer=setTimeout(()=>fail('Нет ответа. Проверь сеть и повтори.'),20000)
  try{
  const server=peer=new Peer(create?id:undefined,{debug:0})
@@ -929,11 +1002,12 @@ function room(create){
    if(token!==version)return
    clearTimeout(roomTimer)
    roomTimer=setTimeout(()=>fail('Нет ответа от друга'),12000)
-   if(create)send({type:'spawn',place:$('spawn').value,season})
+   if(create)send({type:'spawn',place:$('spawn').value,season,hour})
   })
   conn.on('data',d=>{
    if(token!==version||!d)return
    if(!live&&!create&&d.type==='spawn'&&typeof d.place==='string'){
+    if(Number.isFinite(d.hour))hour=d.hour%24
     $('spawn').value=d.place;$('season').value=Object.hasOwn(climates,d.season)?d.season:'winter'
     send({type:'ready'});return
    }else if(!live&&create&&d.type==='ready'){send({type:'start'})}
@@ -968,6 +1042,7 @@ function receive(d){
  }
  if(d.type!=='frame'||!validPoint(d.car)||!validPoint(d.man)||!validPoint(d.cop))return
  remote=d
+ if(!host&&Number.isFinite(d.hour))hour=d.hour%24
  if(!host&&Array.isArray(d.world)&&d.world.length===list.length)worldFrame=d.world
 }
 function smooth(o,data,alpha){
@@ -989,7 +1064,7 @@ function sync(ms,dt){
  }
  if(ms-lastSent<65||!wire?.open||wire.dataChannel?.bufferedAmount>48000)return
  lastSent=ms
- const frame={type:'frame',car:point(car),man:point(man),cop:point(cop),foot:!drive,wanted:heat>0}
+ const frame={type:'frame',hour,car:point(car),man:point(man),cop:point(cop),foot:!drive,wanted:heat>0}
  if(host&&(!remote||distance(player().position,buddyPos())<220))frame.world=list.map(a=>a.edge?[+a.position.x.toFixed(2),+a.position.z.toFixed(2),+a.rot.toFixed(2),a.down>0]:null)
  send(frame)
 }

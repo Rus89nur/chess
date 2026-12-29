@@ -4,14 +4,14 @@
 </style>
 <canvas></canvas><canvas id="hud"></canvas><div id="pad"><div><button data-k="a">◀</button><button data-k="d">▶</button></div><button data-k="e">Выйти</button><div><button data-k="s">Тормоз</button><button data-k="w">Газ</button></div></div>
 <style>
-#season,#spawn{font:bold 16px system-ui;padding:12px;border:1px solid #6cdec6;background:#10273d;color:white;border-radius:12px;margin:6px 0 15px}
+#clockStart,#season,#spawn{font:bold 16px system-ui;padding:12px;border:1px solid #6cdec6;background:#10273d;color:white;border-radius:12px;margin:6px 0 15px}
 #actions{position:fixed;right:max(12px,env(safe-area-inset-right));bottom:calc(105px + env(safe-area-inset-bottom));max-width:60vw;text-align:right}
 #actions button{padding:12px;font-size:14px;margin:2px}
 #shoot{background:#ffbb70}
-#intro{overflow-y:auto}
+#intro{overflow-y:auto;touch-action:pan-y}#intro>*{touch-action:pan-y}#intro h1{font-size:min(11vw,10vh);margin:12px 0}#intro select{padding:9px;margin:3px 0 9px}
 @media(max-height:520px){#intro h1{font-size:10vh}#intro #keys{display:none}#intro{justify-content:safe center}#actions{bottom:83px}}
 </style><div id="actions" hidden><button id="buy">Пистолет 500 ₽</button><button id="punch">Удар</button><button id="shoot">Огонь</button></div>
-<div id="intro"><b>НОВЫЙ УРЕНГОЙ · 3D</b><h1>ПОЛЯРНЫЙ<br><em>РЕЙС</em></h1><label for="season">Время года</label><select id="season"><option value="winter">Зима</option><option value="spring">Весна</option><option value="summer">Лето</option><option value="autumn">Осень</option></select><label for="spawn">Место старта</label><select id="spawn"><option>Ленинградский проспект</option><option>Gun Shop</option><option>Аэропорт</option><option>Гудзон</option><option>Парк Дружба</option><option>Сквер Строителей</option><option>ТРЦ Проспект</option><option>Богоявленский собор</option><option>Храм Серафима</option><option>Вокзал</option><option>Лимбяяха</option><option>Коротчаево</option></select><button id="go">Начать смену　→</button><button id="duo">Играть с другом</button>
+<div id="intro"><b>НОВЫЙ УРЕНГОЙ · 3D</b><h1>ПОЛЯРНЫЙ<br><em>РЕЙС</em></h1><label for="clockStart">Время старта</label><select id="clockStart"><option value="17">Вечер · 17:00</option><option value="22">Ночь · 22:00</option><option value="5">Рассвет · 05:00</option><option value="12">День · 12:00</option></select><label for="season">Время года</label><select id="season"><option value="winter">Зима</option><option value="spring">Весна</option><option value="summer">Лето</option><option value="autumn">Осень</option></select><label for="spawn">Место старта</label><select id="spawn"><option>Ленинградский проспект</option><option>Gun Shop</option><option>Аэропорт</option><option>Гудзон</option><option>Парк Дружба</option><option>Сквер Строителей</option><option>ТРЦ Проспект</option><option>Богоявленский собор</option><option>Храм Серафима</option><option>Вокзал</option><option>Лимбяяха</option><option>Коротчаево</option></select><button id="go">Начать смену　→</button><button id="duo">Играть с другом</button>
 <div id="lobby" hidden><button id="make">Создать комнату</button>
 <div><input id="code" type="text" inputmode="numeric" placeholder="Код друга" maxlength="6" aria-label="Код комнаты"><button id="join">Войти</button></div>
 <p id="info" role="status">Место старта выбирает создатель комнаты</p>
@@ -57,4 +57,4 @@ body{-webkit-user-select:none;-webkit-touch-callout:none;overscroll-behavior:non
 #intro>*{flex-shrink:0}
 @media(max-height:600px){#intro h1{font-size:30px;margin:4px 0}#lobby button,#code,#go,#duo,#spawn,#season{padding:8px 12px;margin-block:3px}#info{font-size:15px}}
 </style>
-<script src="peerjs.min.js"></script><script src="three.min.js"></script><script src="city.js"></script><script src="nature.js"></script><script src="drive.js?v=seasons1"></script></html>
+<script src="peerjs.min.js"></script><script src="three.min.js"></script><script src="city.js"></script><script src="nature.js"></script><script src="drive.js?v=lights1"></script></html>
