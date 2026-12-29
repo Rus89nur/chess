@@ -424,6 +424,70 @@ function landscape(t){
 // Fixed world phases let separate tiles share the same wave field.
 const waveClock={value:0},waterLight={value:1},waterColor={value:new T.Color()},sunDir={value:new T.Vector3()}
 // Analytic single scattering approximation, shared by sky and water reflections.
+// Seamless volume stored as 32 padded slices, including for mobile WebGL.
+function cloudField(){
+ const n=32,w=34*8,h=34*4,data=new Uint8Array(w*h*4)
+ let seed=903
+ const values=Float32Array.from({length:n*n*n},()=>((seed=seed*16807%2147483647)/2147483647))
+ for(let i=0;i<32;i++)for(let y=0;y<34;y++)for(let x=0;x<34;x++){
+  const p=4*((i>>3)*34*w+(i%8)*34+y*w+x)
+  data[p]=Math.round(255*values[i*1024+((y+31)%32)*32+(x+31)%32])
+  data[p+3]=255
+ }
+ const tex=new T.DataTexture(data,w,h)
+ tex.minFilter=tex.magFilter=T.LinearFilter;tex.needsUpdate=true
+ return tex
+}
+const cloudUniforms={uVolume:{value:cloudField()},uWind:waveClock,uLow:{value:0}}
+const cloudsGLSL=`
+uniform sampler2D uVolume;
+uniform float uWind,uLow;
+vec2 layerUV(float i,vec2 xy){
+ i=mod(i,32.);
+ return (vec2(mod(i,8.),floor(i/8.))*34.+1.5+xy)/vec2(272.,136.);
+}
+float volumeNoise(vec3 p){
+ vec3 q=mod(p,32.);
+ float i=floor(q.z);
+ return mix(texture2D(uVolume,layerUV(i,q.xy)).r,
+            texture2D(uVolume,layerUV(i+1.,q.xy)).r,fract(q.z));
+}
+float cloudDensity(vec3 p){
+ float h=(p.y-95.)/77.;
+ float edge=smoothstep(.0,.25,h)*(1.-smoothstep(.54,1.,h));
+ vec3 q=p*vec3(.012,.022,.012);
+ float field=volumeNoise(q)*.63+volumeNoise(q*2.35+5.)*.26+volumeNoise(q*5.4)*.11;
+ return smoothstep(.44,.67,field-.24*(1.-edge))*edge;
+}
+vec3 skyWithClouds(vec3 dir,vec3 eye,float quality){
+ vec3 sky=skyRadiance(dir);
+ if(dir.y<.048)return sky;
+ float steps=quality*(1.-.33*uLow);
+ float stride=77./(steps*dir.y);
+ vec3 ray=eye+dir*((95.-eye.y)/dir.y+stride*.5);
+ ray.xz-=vec2(2.6,.69)*uWind;
+ float transmit=1.;
+ vec3 light=vec3(0.);
+ float silver=pow(max(0.,dot(dir,uSun)),7.);
+ for(int i=0;i<14;i++){
+  if(float(i)>=floor(steps)||transmit<.035)break;
+  float d=cloudDensity(ray);
+  if(d>.005){
+   float shadow=cloudDensity(ray+uSun*23.);
+   float lit=exp(-2.3*shadow);
+   float height=clamp((ray.y-95.)/77.,0.,1.);
+   vec3 tint=mix(vec3(.135,.095,.17),vec3(.52,.32,.32),height);
+   tint+=vec3(1.,.51,.22)*lit*(.45+.66*silver);
+   float opacity=1.-exp(-d*stride*.044);
+   light+=transmit*opacity*tint;
+   transmit*=1.-opacity;
+  }
+  ray+=dir*stride;
+ }
+ float haze=smoothstep(.048,.205,dir.y);
+ return mix(sky,light+sky*transmit,haze);
+}`
+
 const atmosphere=`
 vec3 skyRadiance(vec3 dir){
  float up=clamp(dir.y,0.,1.);
@@ -441,18 +505,19 @@ vec3 skyRadiance(vec3 dir){
 }`
 const domeSky=new T.Mesh(new T.SphereGeometry(550,32,20),new T.ShaderMaterial({
  side:T.BackSide,depthWrite:false,
- uniforms:{uDay:waterLight,uSun:sunDir,uSky:{value:scene.background}},
+ uniforms:{...cloudUniforms,uDay:waterLight,uSun:sunDir,uSky:{value:scene.background}},
  vertexShader:`varying vec3 vRay;
  void main(){vRay=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
  fragmentShader:`uniform float uDay;uniform vec3 uSun,uSky;varying vec3 vRay;
  ${atmosphere}
+ ${cloudsGLSL}
  void main(){
-  gl_FragColor=vec4(skyRadiance(normalize(vRay)),1.);
+  gl_FragColor=vec4(skyWithClouds(normalize(vRay),cameraPosition,14.),1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
  }`
 }))
-domeSky.renderOrder=-100;scene.add(domeSky)
+domeSky.renderOrder=100;scene.add(domeSky)
 const fxTime={value:0},fxCenter={value:new T.Vector3()},fxDrive={value:new T.Vector3()},fxWinter={value:1}
 function particles(kind,count){
  const geo=new T.BufferGeometry(),seeds=new Float32Array(count*3)
@@ -549,7 +614,7 @@ void sea(vec2 p,out vec3 delta,out vec3 tx,out vec3 tz){
 }`
 const waterMaterial=new T.ShaderMaterial({
  side:T.DoubleSide,
- uniforms:{uTime:waveClock,uSky:{value:scene.background},uWater:waterColor,uDay:waterLight,uSun:sunDir},
+ uniforms:{...cloudUniforms,uTime:waveClock,uSky:{value:scene.background},uWater:waterColor,uDay:waterLight,uSun:sunDir},
  vertexShader:`
  uniform float uTime;
  varying vec3 vSurface;
@@ -566,6 +631,7 @@ const waterMaterial=new T.ShaderMaterial({
  uniform float uTime,uDay;
  uniform vec3 uSky,uWater,uSun;
  ${atmosphere}
+ ${cloudsGLSL}
  varying vec3 vSurface;
  varying vec2 vBase;
  ${waveGLSL}
@@ -580,10 +646,15 @@ const waterMaterial=new T.ShaderMaterial({
   float cosV=clamp(dot(viewDir,normalSea),0.,1.);
   float fresnel=.02037+.97963*pow(1.-cosV,5.);
   float horizon=1.-smoothstep(.0,.68,reflected.y);
-  vec3 sky=skyRadiance(reflected)*(.86+.14*horizon);
-  float glint=pow(max(0.,dot(reflected,uSun)),220.);
+  vec3 sky=skyWithClouds(reflected,vSurface,7.)*(.86+.14*horizon);
+  // Resolve the solar disc and broaden the broken trail along the viewing axis.
+  float alignSun=clamp(dot(reflected,uSun),0.,1.);
+  float disc=smoothstep(.99915,.9999,alignSun);
+  float horizontal=dot(normalize(reflected.xz+vec2(.00001)),normalize(uSun.xz));
+  float trailLight=pow(clamp(horizontal,0.,1.),350.)*exp(-abs(reflected.y-uSun.y)*7.);
+  float glint=disc*2.1+pow(alignSun,820.)*.85+trailLight*.48;
   vec3 body=uWater*(.12+.78*uDay)*(.75+.25*dot(normalSea,uSun));
-  vec3 lit=mix(body,sky,fresnel)+glint*vec3(1.,.88,.63)*(.2+2.8*uDay);
+  vec3 lit=mix(body,sky,fresnel)+glint*vec3(1.,.54,.18)*(.6+2.2*fresnel);
   float fogDist=length(cameraPosition-vSurface)*.0046;
   gl_FragColor=vec4(mix(lit,uSky,1.-exp(-fogDist*fogDist)),1.);
   #include <tonemapping_fragment>
@@ -647,7 +718,8 @@ function daylight(){
  scene.background.copy(nightSky).lerp(skyTint,day).lerp(evening,dusk*.69)
  scene.fog.color.copy(scene.background)
  waterColor.value.set(colors[3]);waterLight.value=day
- sunDir.value.set(Math.sin((hour-12)*Math.PI/12),sunHeight,.42).normalize()
+ cloudUniforms.uLow.value=Math.min(W,H)<600?1:0
+ sunDir.value.set(-.423,.146,-.906).normalize()
  sun.position.copy(sunDir.value).multiplyScalar(100);scene.fog.density=.0039+.0015*dusk+.0009*(1.-day);
  sun.intensity=2*day;ambient.intensity=.36+1.44*day
  ambient.color.set(0x789ddf).lerp(skyTint.set(0xfffaff),day)
